@@ -47,6 +47,12 @@ _TOLERANCE = re.compile(
 _NON_GAAP = re.compile(r"\bnon[\s-]*gaap\b", re.I)
 _GAAP = re.compile(r"(?<!non-)(?<!non )(?<!non)\bgaap\b", re.I)
 _RESPECTIVELY = re.compile(r"\brespectively\b", re.I)
+# "$60-65 billion", "12-15%": the low end shares the high end's scale and unit (Meta).
+_RANGE = re.compile(
+    r"(\$?)(\d[\d,]*(?:\.\d+)?)\s*[-\u2013]\s*\$?(\d[\d,]*(?:\.\d+)?)\s*"
+    r"(trillion|billion|million|thousand|%|percent)(?![a-z])",
+    re.I,
+)
 _SENTENCE_END = re.compile(r"(?<=[.!?:])\s+(?=[A-Z$•])|\n\n")
 
 
@@ -108,6 +114,7 @@ def figures(text: str, unit: str) -> list[Decimal]:
     """The figures of `unit` stated in `text`, in order: money for usd, percents (as decimals)
     for ratios. Basis points are never a figure, only a tolerance."""
     found: list[Decimal] = []
+    text = _RANGE.sub(lambda m: f"{m[1]}{m[2]} {m[4]} to {m[1]}{m[3]} {m[4]}", text)
     for token in extract_numbers(text):
         if token.value is None:
             continue

@@ -34,6 +34,7 @@ _PATTERNS = (
     re.compile(r"\b(?:for|in)\s+(?:calendar\s+)?(?P<year>20\d{2})\b", re.I),  # "for 2027"
 )
 _FISCAL = re.compile(r"fiscal|\bfy|q[1-4]\s*fy", re.I)
+_COMPARED = re.compile(r"\b(?:compared\s+(?:with|to)|versus|vs\.?)\s+[^,.;:]*", re.I)
 _FAR = timedelta(days=730)
 _QUARTER = timedelta(weeks=13)
 
@@ -121,7 +122,9 @@ def item_period(
 ) -> tuple[Period | None, str | None]:
     """(period, None) or (None, reason) for a guidance quote. The quote's own wording wins;
     otherwise the nearest period phrase before it in the outlook ("NVIDIA's outlook for the third
-    quarter of fiscal 2027 is as follows:" above a bullet) applies."""
+    quarter of fiscal 2027 is as follows:" above a bullet) applies. A comparison basis ("or to
+    grow 5% compared with first quarter 2025", Amazon) names the base, not the guided period."""
+    quote, preceding = _COMPARED.sub(" ", quote), _COMPARED.sub(" ", preceding)
     own = mentions(quote)
     if own:
         period = resolve_text(quote, calendar)

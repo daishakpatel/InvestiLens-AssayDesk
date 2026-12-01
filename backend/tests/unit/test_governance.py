@@ -166,6 +166,22 @@ def test_sct_edge_cases() -> None:
     assert find_sct("<p>no tables</p>").rows == []
 
 
+def test_sct_named_executive_header_and_rows_without_a_name() -> None:
+    # Microsoft heads its name column "Named Executive and Principal Position".
+    named = (
+        "<td>Named Executive and Principal Position</td><td>Year</td><td>Salary</td><td>Total</td>"
+    )
+    row = "<td>Satya Nadella Chief Executive Officer</td><td>2026</td><td>2,500</td><td>2,500</td>"
+    parsed = parse_sct(_table(named, row))
+    assert [(r.person, r.role) for r in parsed.rows] == [
+        ("Satya Nadella Chief Executive Officer", "peo")
+    ]
+    # With no name column every officer would merge into one person: rejected instead.
+    unnamed = "<td>Officer</td><td>Year</td><td>Salary</td><td>Total</td>"
+    nameless = parse_sct(_table(unnamed, row))
+    assert nameless.rows == [] and nameless.rejected == ["2026: no officer name"]
+
+
 # --- FR-GV-006 pay ratio --------------------------------------------------------------------
 @pytest.mark.parametrize(
     ("ticker", "ratio", "median"),

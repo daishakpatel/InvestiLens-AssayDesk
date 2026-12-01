@@ -119,7 +119,8 @@ def outlook_sections(chunks: Iterable[DocumentChunk]) -> list[Section]:
         heading = not para.is_bullet and _is_heading(para.text)
         if heading and _OUTLOOK.search(para.text):
             close()
-            current = []
+            # The heading is the lead-in: "Fourth Quarter 2026 Guidance" names Amazon's period.
+            current = [(para.source_id, para.text)]
         elif current is not None and (heading or len(current) >= _SECTION_MAX_PARAGRAPHS):
             close()
             current = None

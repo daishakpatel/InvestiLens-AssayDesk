@@ -230,6 +230,17 @@ def test_item_period_reasons() -> None:
     )
 
 
+def test_a_comparison_basis_is_not_the_guided_period() -> None:  # FR-GD-004c
+    # Amazon: the heading names the quarter; "compared with" names last year's base.
+    quote = "Net sales are expected to grow between 9% and 12% compared with fourth quarter 2025."
+    assert periods.item_period(quote, "Fourth Quarter 2026 Guidance\n\n", AMD) == (
+        (2026, "Q4"),
+        None,
+    )
+    stated = "Revenue in the first quarter 2026 is expected to rise versus first quarter 2025."
+    assert periods.item_period(stated, "", AMD) == ((2026, "Q1"), None)
+
+
 # --- FR-GD-004b/d, FR-GD-005 numbers, basis and tolerance on synthetic outlooks -----------------
 def _section(*sentences: str) -> list[Section]:
     text = " ".join(sentences)
@@ -443,6 +454,15 @@ def test_text_helpers() -> None:
     assert sentence_around(text, at, at + 7) == "Margins are 74.0%."
     assert figures("Margins are 74.0%, plus or minus 50 bps, on $5 billion.", "ratio") == [
         Decimal("0.74")
+    ]
+    # Meta writes ranges with one scale for both ends (FR-GD-004).
+    assert figures("capital expenditures in the range of $60-65 billion.", "usd") == [
+        Decimal(60_000_000_000),
+        Decimal(65_000_000_000),
+    ]
+    assert figures("a tax rate in the range of 12-15%.", "ratio") == [
+        Decimal("0.12"),
+        Decimal("0.15"),
     ]
 
 
@@ -669,3 +689,19 @@ def test_no_characterisation_words_in_any_template() -> None:
 def test_cache_key_and_settings_label() -> None:
     assert extract.cache_key("mock") == "guidance_extract_v1|mock"
     assert extract.SCHEMA["required"] == ["items"]
+
+
+def test_an_outlook_heading_is_the_lead_in_of_its_section() -> None:  # FR-GD-004c
+    # Amazon: "Guidance", then one heading per period with bullets under it.
+    quote = (
+        "Net sales are expected to be between $240.0 billion and $247.0 billion, or to grow "
+        "between 12% and 16% compared with fourth quarter 2025."
+    )
+    html = (
+        "<html><body><p>Guidance</p><p>We provided guidance on October 29, 2026.</p>"
+        f"<p>Fourth Quarter 2026 Guidance</p><ul><li>{quote}</li></ul></body></html>"
+    )
+    section = extract.outlook_sections(_chunks(html))[-1]
+    assert section.paragraphs[0][1] == "Fourth Quarter 2026 Guidance"
+    start = section.text.index("Net sales")
+    assert periods.item_period(quote, section.text[:start], AMD) == ((2026, "Q4"), None)

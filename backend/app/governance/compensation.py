@@ -32,7 +32,7 @@ _COLUMNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("salary", re.compile(r"\bsalary", re.I)),
     ("total", re.compile(r"^total", re.I)),
     ("year", re.compile(r"\byear\b|fiscalyear", re.I)),
-    ("name", re.compile(r"\bname\b", re.I)),
+    ("name", re.compile(r"\bnamed?\b", re.I)),  # "Named Executive and Principal Position" (MSFT)
 )
 COMPONENTS = (
     "salary",
@@ -213,6 +213,9 @@ def parse_sct(rows: list[list[str | None]], *, peo_names: Sequence[str] = ()) ->
     for group, year, values in parsed:
         person = " ".join(group_labels[group])
         name = f"{person} {year}"
+        if not person:  # no name column found: officers would merge into one
+            result.rejected.append(f"{year}: no officer name")
+            continue
         if any(len(found) > 1 for found in values.values()):
             result.rejected.append(f"{name}: two values under one column")
             continue

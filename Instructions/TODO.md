@@ -142,12 +142,28 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       MSFT, AMZN, TSLA, GOOGL, META, V and MA were ingested live (408 filings, 54,126 passages,
       prices, Finnhub news, metrics; no dead letters). Multi-class share counts come from the
       filings' inline XBRL and stale counts are no longer used (ADR-0074); Visa's market cap and
-      multiples stay missing (as-converted classes not modelled). Left: embed the new passages
-      (~$3-4 of Gemini), governance/guidance/note extraction and research reports for the seven,
-      and their per-company concept gaps in the latest fiscal year: Amazon has no total
+      multiples stay missing (as-converted classes not modelled). 2026-11-29: the new passages
+      are embedded (31,165, ~$1.30) and governance, guidance and note extraction ran for the
+      seven. Fixed on the way: Microsoft's "Named Executive" SCT header (governance crashed on a
+      duplicate key); guidance ranges written "$60-65 billion" / "12-15%" (Meta, 0 -> 30
+      verified); "compared with <last year's quarter>" read as the guided period, and an outlook
+      heading ("Fourth Quarter 2026 Guidance") dropped from its section (Amazon, 0 -> 8).
+      Left: research reports for the seven, and their per-company concept gaps in the latest
+      fiscal year: Amazon has no total
       liabilities tag (as AMD/Intel); Alphabet, Microsoft and Tesla no total D&A (EV/EBITDA);
       Visa no company-wide diluted EPS (it reports per class); Visa and Mastercard have no cost
       of revenue, so gross margin shows missing rather than "not applicable". `[code]`
+- [ ] **Microsoft's and Mastercard's 10-K sections are shifted one item** (found 2026-11-29): MD&A
+      is labelled Item 6, the financial statements and notes Item 7A, and Item 8 holds a handful
+      of chunks (MSFT 45/137/8, MA 61/174/6; every other company is normal). So their notes are
+      not segmented (no note summaries, low confidence) and section-scoped report search
+      (ADR-0053) reads the wrong text. Likely cause: the "PART II Item 7" running page headers.
+      Fix in `sections.py`, then re-parse both under the chunk-id procedure. `[code]`
+- [ ] **SCT rows rejected for Amazon (19), Meta (42), Tesla (12)**: components do not add up to
+      the total, so a column is not mapped in their layouts (Meta's components read as 0). The
+      validator keeps them out, so nothing wrong shows, but Meta's latest CEO pay is missing.
+      Amazon's "2026 cash capital expenditures" guidance stays rejected: a bare year with no
+      "fiscal"/"for"/"in" is not read as a period, by design. `[code]`
 - [x] **News is sample data**: fixed in the dev database, see "Done", 2026-11-02. The fixtures,
       eval report and public demo stay synthetic on purpose.
 - [x] **News runs fail when the embedding call fails**: fixed 2026-11-05, see "Done". `[code]`
