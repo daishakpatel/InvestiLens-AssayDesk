@@ -241,11 +241,18 @@ def detect_sections(blocks: list[Block], filing_type: str) -> SectionResult:
 
         return detect_proxy_sections(blocks)
     structured = filing_type.startswith(("10-K", "10-Q", "8-K"))
-    # Keep the LAST occurrence of each code: an earlier one is its table-of-contents entry.
+    # Keep the first heading of each code's LAST run: an earlier run is its table-of-contents
+    # entry, and a run is the same code repeated with no other item between, as a running page
+    # header ("PART II / Item 7" atop every page, Microsoft, Mastercard) repeats the item it is in.
     last_by_code: dict[str, tuple[int, str, str]] = {}
     if structured:
+        previous: str | None = None
         for idx, code, label, title in _candidates(blocks, filing_type):
-            last_by_code[code] = (idx, label, title)
+            if code != previous:
+                last_by_code[code] = (idx, label, title)
+            elif not last_by_code[code][2] and title:  # "Item 7" then "ITEM 7. MANAGEMENT'S"
+                last_by_code[code] = (last_by_code[code][0], label, title)
+            previous = code
 
     starts = sorted((idx, code, label, title) for code, (idx, label, title) in last_by_code.items())
     if not starts and filing_type.startswith(("10-K", "10-Q")):

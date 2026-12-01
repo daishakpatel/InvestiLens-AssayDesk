@@ -5,13 +5,18 @@ longer resolves. Run in two steps around the re-parse:
 
     cd backend && uv run python ../scripts/remap_chunk_ids.py snapshot OLD.json   # before
     (re-parse)
-    cd backend && uv run python ../scripts/remap_chunk_ids.py apply OLD.json [--dry-run]
+    cd backend && uv run python ../scripts/remap_chunk_ids.py apply OLD.json [--dry-run] \
+        [--reparsed 12,34]
 
 `snapshot` saves every text chunk's ID, document and text. `apply` finds each referenced old ID's
 new chunk in the same document: by the stored quote where the reference keeps one (guidance items,
 red flags, earnings dates, report sources, governance facts), else by the old chunk's own words.
 A reference that cannot be matched keeps its old ID, which resolves to not-found (loudly), and is
 listed. Table chunk IDs are unchanged by v5 and are left alone.
+
+`--reparsed` names the documents just re-parsed: their own metadata was rebuilt with new IDs, and
+when a fix keeps the ID format (2026-11-30: running page headers), a new ID can spell an old one
+whose text differs, so remapping it would point it at the wrong chunk. Their metadata is skipped.
 """
 
 from __future__ import annotations
@@ -147,7 +152,9 @@ def _set(session: Session, t: TableClause, row_id: int, name: str, value: Any) -
     session.execute(update(t).where(t.c.id == row_id).values({name: value}))
 
 
-def apply(session: Session, old: dict[str, dict[str, Any]]) -> Remapper:
+def apply(
+    session: Session, old: dict[str, dict[str, Any]], reparsed: frozenset[int] = frozenset()
+) -> Remapper:
     r = Remapper(session, old)
 
     # References that keep their own quote: matched by the quote first.
@@ -183,6 +190,8 @@ def apply(session: Session, old: dict[str, dict[str, Any]]) -> Remapper:
     # Governance facts cached on a proxy: each field is {value, quote, paragraph_id} or null.
     documents = _table("documents", column("metadata", JSONB))
     for row in session.execute(select(documents)).mappings().all():
+        if row["id"] in reparsed:  # rebuilt by the parse: already holds new IDs
+            continue
         metadata = row["metadata"] or {}
         before = json.dumps(metadata)  # the loop below edits `metadata` in place
         for entry in (metadata.get("governance_facts") or {}).values():
@@ -242,13 +251,15 @@ def main() -> None:
     parser.add_argument("step", choices=("snapshot", "apply"))
     parser.add_argument("path", type=Path)
     parser.add_argument("--dry-run", action="store_true", help="report only; roll back")
+    parser.add_argument("--reparsed", default="", help="re-parsed document IDs, comma-separated")
     args = parser.parse_args()
     if args.step == "snapshot":
         snapshot(args.path)
         return
     old = json.loads(args.path.read_text())
     with session_scope() as session:
-        result = apply(session, old)
+        reparsed = frozenset(int(i) for i in args.reparsed.split(",") if i)
+        result = apply(session, old, reparsed)
         for key, count in sorted(result.stats.items()):
             print(f"{count:6d}  {key}")
         for line in result.unmatched[:50]:

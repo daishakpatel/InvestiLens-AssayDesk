@@ -153,12 +153,15 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       liabilities tag (as AMD/Intel); Alphabet, Microsoft and Tesla no total D&A (EV/EBITDA);
       Visa no company-wide diluted EPS (it reports per class); Visa and Mastercard have no cost
       of revenue, so gross margin shows missing rather than "not applicable". `[code]`
-- [ ] **Microsoft's and Mastercard's 10-K sections are shifted one item** (found 2026-11-29): MD&A
-      is labelled Item 6, the financial statements and notes Item 7A, and Item 8 holds a handful
-      of chunks (MSFT 45/137/8, MA 61/174/6; every other company is normal). So their notes are
-      not segmented (no note summaries, low confidence) and section-scoped report search
-      (ADR-0053) reads the wrong text. Likely cause: the "PART II Item 7" running page headers.
-      Fix in `sections.py`, then re-parse both under the chunk-id procedure. `[code]`
+- [x] **Microsoft's and Mastercard's 10-K sections were shifted one item**: fixed 2026-11-30.
+      Both print the item as a running page header ("PART II / Item 7", Mastercard the full
+      title) atop every page, and the last occurrence of each item was taken as its heading. Now
+      the first heading of each item's last unbroken run is (`sections.detect_sections`). Dry run
+      over every stored 10-K/10-Q: all 28 MSFT/MA filings change, plus two AMD 10-Qs whose Part
+      II Item 5 now starts at its own heading, not the "Item 5(c)" sub-heading; nothing else.
+      Re-parsed those 30 (backup `assay-desk-20261201T015201Z.dump`, snapshot
+      `chunks-pre-runheader-20261201.json`), remapped with the new `--reparsed` option, 7,313
+      passages re-embedded ($0.15); notes now segment (MSFT 18, MA 22) and are summarised. `[code]`
 - [ ] **SCT rows rejected for Amazon (19), Meta (42), Tesla (12)**: components do not add up to
       the total, so a column is not mapped in their layouts (Meta's components read as 0). The
       validator keeps them out, so nothing wrong shows, but Meta's latest CEO pay is missing.

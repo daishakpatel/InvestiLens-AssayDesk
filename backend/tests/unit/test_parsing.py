@@ -334,3 +334,29 @@ def test_item_headings_set_as_one_row_tables_are_found() -> None:  # DP-001, FR-
     result = detect_sections(blocks, "10-Q")
     assert [s.item_code for s in result.sections] == ["P1-1", "P1-2", "P2-1"]
     assert not result.low_confidence
+
+
+def test_running_page_headers_do_not_move_an_item() -> None:  # DP-001, FR-EX-012
+    # Microsoft prints "PART II / Item 7" atop every MD&A page and Mastercard the full
+    # "ITEM 7. MANAGEMENT'S ..." line; the item starts at its first heading after the contents.
+    blocks = [
+        Block("text", "Item 7. Management's Discussion and Analysis"),  # contents
+        Block("text", "Item 8. Financial Statements and Supplementary Data"),  # contents
+        Block("text", "PART II"),
+        Block("text", "Item 7"),
+        Block("text", "ITEM 7. MANAGEMENT'S DISCUSSION AND ANALYSIS"),
+        Block("text", "Revenue increased 15%."),
+        Block("text", "PART II"),
+        Block("text", "Item 7"),  # page header
+        Block("text", "Operating income increased."),
+        Block("text", "Item 8. Financial Statements and Supplementary Data"),
+        Block("text", "NOTE 1 — ACCOUNTING POLICIES"),
+        Block("text", "Item 8. Financial Statements and Supplementary Data"),  # page header
+        Block("text", "NOTE 2 — REVENUE"),
+    ]
+    sections = detect_sections(blocks, "10-K").sections
+    assert [(s.key, s.start_idx, s.end_idx) for s in sections] == [
+        ("10k_item7", 3, 9),
+        ("10k_item8", 9, 13),
+    ]
+    assert sections[0].title == "Item 7. MANAGEMENT'S DISCUSSION AND ANALYSIS"
