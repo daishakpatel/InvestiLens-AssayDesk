@@ -162,11 +162,19 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       Re-parsed those 30 (backup `assay-desk-20261201T015201Z.dump`, snapshot
       `chunks-pre-runheader-20261201.json`), remapped with the new `--reparsed` option, 7,313
       passages re-embedded ($0.15); notes now segment (MSFT 18, MA 22) and are summarised. `[code]`
-- [ ] **SCT rows rejected for Amazon (19), Meta (42), Tesla (12)**: components do not add up to
-      the total, so a column is not mapped in their layouts (Meta's components read as 0). The
-      validator keeps them out, so nothing wrong shows, but Meta's latest CEO pay is missing.
-      Amazon's "2026 cash capital expenditures" guidance stays rejected: a bare year with no
-      "fiscal"/"for"/"in" is not read as a period, by design. `[code]`
+- [x] **SCT rows rejected for Amazon (19), Meta (42), Tesla (12)**: fixed 2026-12-01 (ADR-0045
+      amended). All three print a footnote marker inside the amount's cell ("25,125,903 (4)",
+      Tesla also "(6 )"), so the amount was not read; Meta's $1 salary and Microsoft's bare "0"
+      bonus were skipped as markers. A bare one- or two-digit cell is now a value when it is the
+      column's only number. Dry run over all 36 stored proxies: those 73 rows now validate, no
+      accepted row was lost and none changed apart from Microsoft's bonus now stored as 0.
+      Rejected rows: 0 for every company. On the way: Amazon tags Bezos and Jassy once each as
+      `ecd:PeoName` and the tie went to Bezos, so his pay showed as CEO pay; ties now go to the
+      current officer titled CEO (Visa's surname tags "Kelly"/"McInerney" checked against this).
+      Amazon's ratio, written "1-to-51", is now read and validates (51:1). Pay ratios still not
+      found: AMD (median stated away from the ratio) and Visa. Amazon's "2026 cash capital
+      expenditures" guidance stays rejected: a bare year with no "fiscal"/"for"/"in" is not read
+      as a period, by design. `[code]`
 - [x] **News is sample data**: fixed in the dev database, see "Done", 2026-11-02. The fixtures,
       eval report and public demo stay synthetic on purpose.
 - [x] **News runs fail when the embedding call fails**: fixed 2026-11-05, see "Done". `[code]`

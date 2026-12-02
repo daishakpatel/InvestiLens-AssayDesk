@@ -38,13 +38,17 @@ with unit `index`, the worth of $100 invested, never as money.
 
 **Tier B, validated tables.**
 - The Summary Compensation Table is read as a grid with rowspan and colspan expanded. Values map
-  to the header whose columns they fall under. A lone one- or two-digit cell is a footnote marker.
+  to the header whose columns they fall under. A lone one- or two-digit cell is a footnote marker,
+  unless it is the only number under its column (Meta's $1 salary, a bare `0`); a marker inside
+  the amount's cell (`25,125,903 (4)`, Meta, Amazon, Tesla) is dropped (2026-12-01).
 - A row is stored only if its components sum to its total within $1; otherwise it is rejected and
   logged. The first candidate table with a valid row wins.
 - The PEO is the officer named most often in `ecd:PeoName` (matched on name words without titles,
-  because Apple tags several officers with it), else the first officer listed. The PFO is the
-  first current officer titled CFO.
+  because Apple tags several officers with it), else the first officer listed. On a tie (Amazon
+  tags Bezos and Jassy once each) the current officer titled CEO wins (2026-12-01). The PFO is
+  the first current officer titled CFO.
 - The CEO pay ratio is kept only if median pay × ratio is within 2% of the CEO's validated total.
+  Written "129:1", "363 to 1" or CEO side second, "1-to-51" (Amazon).
 
 **Tier C, quoted text.** One `governance_v1` call per proxy over paragraphs chosen
 deterministically by governance topic (headings are too uneven; NVIDIA states its board size

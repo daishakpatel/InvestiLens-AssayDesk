@@ -182,6 +182,47 @@ def test_sct_named_executive_header_and_rows_without_a_name() -> None:
     assert nameless.rows == [] and nameless.rejected == ["2026: no officer name"]
 
 
+def test_sct_footnote_inside_the_amount_cell_and_a_one_dollar_salary() -> None:
+    # Meta, Amazon and Tesla print the marker in the amount's cell ("25,125,903 (4)"); Meta pays $1.
+    header = "<td>Name</td><td>Year</td><td>Salary ($) (1)</td><td>All Other</td><td>Total</td>"
+    row = "<td>Mark Zuckerberg</td><td>2025</td><td>1</td><td>25,125,903 (4)(5 )</td>"
+    parsed = parse_sct(_table(header, row + "<td>25,125,904</td>"))
+    assert parsed.rejected == []
+    assert parsed.rows[0].components == {"salary": Decimal(1), "all_other": Decimal(25_125_903)}
+    # A bare marker in its own cell beside the column's value is still not a value.
+    spanned = header.replace("<td>Salary ($) (1)</td>", '<td colspan="2">Salary</td>')
+    beside = "<td>X</td><td>2025</td><td>9</td><td>3</td><td>7 (1)</td><td>16</td>"
+    assert parse_sct(_table(spanned, beside)).rows[0].components == {
+        "salary": Decimal(9),
+        "all_other": Decimal(7),
+    }
+
+
+def test_tied_peo_names_prefer_the_chief_executive() -> None:
+    # Amazon tags both Bezos (PEO in 2021) and Jassy once each as ecd:PeoName.
+    header = "<td>Name</td><td>Year</td><td>Salary</td><td>Total</td>"
+    rows = _table(
+        header,
+        "<td>Jeffrey P. Bezos Founder and Executive Chair</td><td>2025</td><td>8</td><td>8</td>",
+        "<td>Andrew R. Jassy President and Chief Executive Officer</td><td>2025</td><td>9</td>"
+        "<td>9</td>",
+    )
+    parsed = parse_sct(rows, peo_names=["Jeffrey P. Bezos", "Andrew R. Jassy"])
+    assert [r.role for r in parsed.rows] == ["neo", "peo"]
+    # The most-tagged name still wins outright.
+    named = parse_sct(rows, peo_names=["Jeffrey P. Bezos"] * 2 + ["Andrew R. Jassy"])
+    assert [r.role for r in named.rows] == ["peo", "neo"]
+    # Visa: "Kelly" (the former CEO) matches another officer's first name, and the table misspells
+    # "McInerney"; on a tie the current chief executive still wins over a name-only match.
+    visa = _table(
+        header,
+        "<td>Kelly Mahon Tullier Vice Chair</td><td>2025</td><td>8</td><td>8</td>",
+        "<td>Ryan Mclnerney Chief Executive Officer</td><td>2025</td><td>9</td><td>9</td>",
+    )
+    tied = parse_sct(visa, peo_names=["McInerney", "Kelly"] * 3)
+    assert [r.role for r in tied.rows] == ["neo", "peo"]
+
+
 # --- FR-GV-006 pay ratio --------------------------------------------------------------------
 @pytest.mark.parametrize(
     ("ticker", "ratio", "median"),
@@ -200,6 +241,16 @@ def test_pay_ratio_validates_against_ceo_total(ticker: str, ratio: int, median: 
 def test_pay_ratio_that_does_not_reconcile_stores_nothing() -> None:
     assert find_pay_ratio(_paragraphs("nvda"), Decimal(50_000_000)) is None  # 129 x 282,050 = 36.4M
     assert find_pay_ratio([("p", "The ratio was 129:1.")], Decimal(36_384_450)) is None  # no median
+
+
+def test_pay_ratio_written_one_to_n() -> None:
+    # Amazon: "1-to-51", the CEO's side second.
+    text = (
+        "The 2025 annual total compensation of our median compensated employee was $40,206; "
+        "Mr. Jassy's was $2,069,861, resulting in a ratio of those amounts of 1-to-51."
+    )
+    found = find_pay_ratio([("p1", text)], Decimal(2_069_861))
+    assert found is not None and (found.ratio, found.median_pay) == (Decimal(51), Decimal(40_206))
 
 
 # --- FR-GV-002 / DR-GV-002 fiscal year from content -----------------------------------------

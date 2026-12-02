@@ -47,9 +47,12 @@ _MONEY = re.compile(r"^\(?\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\)?$")
 _DASH = {"\u2014", "\u2013", "-"}  # em dash, en dash, hyphen: a reported zero
 # "6", "(3)(4)": a footnote marker, not a value. A bare number is a marker only up to two digits.
 _FOOTNOTE = re.compile(r"^(\d{1,2}|(\(\d{1,2}\))+)$")
+# "25,125,903 (4)": a marker in the amount's own cell (Meta, Amazon, Tesla).
+_TRAILING_FOOTNOTE = re.compile(r"\s+(\(\d{1,2} ?\))+$")  # "(6 )": Tesla
 _YEAR = re.compile(r"^(19|20)\d{2}$")
 _LABEL_FOOTNOTE = re.compile(r"\s+\(?\d{1,2}\)?(?=\s|,|$)")
 _CFO = re.compile(r"chief financial officer|\bcfo\b", re.I)
+_CEO = re.compile(r"chief executive officer|\bceo\b", re.I)
 SUM_TOLERANCE = Decimal(1)  # dollars: the table rounds each cell, not the total
 RATIO_TOLERANCE = Decimal("0.02")  # median x ratio vs CEO total: disclosure rounding
 
@@ -154,6 +157,7 @@ def find_sct(html: str, *, peo_names: Sequence[str] = ()) -> SctParse:
 def _amount(text: str) -> Decimal | None:
     if text in _DASH:
         return Decimal(0)
+    text = _TRAILING_FOOTNOTE.sub("", text)
     match = _MONEY.match(text)
     if match is None:
         return None
@@ -183,18 +187,25 @@ def parse_sct(rows: list[list[str | None]], *, peo_names: Sequence[str] = ()) ->
     pending: list[str] = []  # a name printed on its own row, above the officer's first year (AMD)
     for row in rows[header_index + 1 :]:
         values: dict[str, list[Decimal]] = {}
+        bare: dict[str, Decimal] = {}  # "1" alone under a column: a marker, or Meta's $1 salary
         label_parts: list[str] = []
         year: int | None = None
         for col, cell in enumerate(row):
-            if not cell or cell == "$" or (_FOOTNOTE.match(cell) and not _YEAR.match(cell)):
+            if not cell or cell == "$":
                 continue
             key = key_at(col)
+            if _FOOTNOTE.match(cell) and not _YEAR.match(cell):
+                if cell.isdigit() and key in (*COMPONENTS, "total"):
+                    bare.setdefault(key, Decimal(cell))
+                continue
             if key == "year" and _YEAR.match(cell):
                 year = int(cell)
             elif key == "name":
                 label_parts.append(cell)
             elif key is not None and (amount := _amount(cell)) is not None:
                 values.setdefault(key, []).append(amount)
+        for key, amount in bare.items():  # the column's only number is its value
+            values.setdefault(key, [amount])
         label = _LABEL_FOOTNOTE.sub("", " ".join(label_parts)).strip()
         if year is None:
             if label and not values:
@@ -245,13 +256,16 @@ def _name_tokens(text: str) -> set[str]:
 
 def _with_roles(rows: list[CompRow], peo_names: Sequence[str]) -> list[CompRow]:
     """The PEO is the officer the proxy's XBRL names most often as `ecd:PeoName` (some filers tag
-    other officers' names with it too), matched on name words; else the first officer listed,
-    the SEC's order. The PFO is the first current officer titled chief financial officer."""
+    other officers' names with it too), matched on name words. On a tie (Amazon tags Bezos and
+    Jassy once each) the current chief executive comes first, named or else any; then the first
+    officer listed, the SEC's order. The PFO is the first current officer titled CFO."""
     people = list(dict.fromkeys(r.person for r in rows))
-    named = Counter(n for n in peo_names if _name_tokens(n)).most_common(1)
-    wanted = _name_tokens(named[0][0]) if named else set()
-    peo = next((p for p in people if wanted and wanted <= _name_tokens(p)), None)
-    peo = peo or (people[0] if people else None)
+    counts = Counter(n for n in peo_names if _name_tokens(n))
+    top = [_name_tokens(n) for n, c in counts.items() if c == max(counts.values())]
+    named = [p for p in people if any(w <= _name_tokens(p) for w in top)]
+    ceo = [p for p in people if _CEO.search(p) and "former" not in p.casefold()]
+    tie_ceo = ceo if len(top) > 1 else []
+    peo = next(iter([p for p in ceo if p in named] or tie_ceo or named or people), None)
     pfo = next((p for p in people if _CFO.search(p) and "former" not in p.casefold()), None)
 
     def role(person: str) -> str:
@@ -261,7 +275,10 @@ def _with_roles(rows: list[CompRow], peo_names: Sequence[str]) -> list[CompRow]:
 
 
 # --- CEO pay ratio (FR-GV-006) ----------------------------------------------------------------
-_RATIO = re.compile(r"\b(\d{1,3}(?:,\d{3})*)\s*(?::|to)\s*1\b")
+# "129:1", "363 to 1", or the CEO's side second, "1-to-51" (Amazon).
+_RATIO = re.compile(
+    r"\b(\d{1,3}(?:,\d{3})*)\s*(?::|to)\s*1\b|\b1\s*(?::|-?to-?)\s*(\d{1,3}(?:,\d{3})*)\b"
+)
 # "median employee was $111,905": the amount closest after "median" in the same sentence.
 _MEDIAN_PAY = re.compile(
     r"\bmedian\b[^.$]{0,160}?\$\s*(\d[\d,]*(?:\.\d+)?)(?!\s*(?:million|billion))", re.I
@@ -290,7 +307,7 @@ def find_pay_ratio(paragraphs: Sequence[tuple[str, str]], ceo_total: Decimal) ->
             medians = list(_MEDIAN_PAY.finditer(window[: match.start()]))
             if not medians:
                 continue
-            ratio = Decimal(match.group(1).replace(",", ""))
+            ratio = Decimal((match.group(1) or match.group(2)).replace(",", ""))
             median = Decimal(medians[-1].group(1).replace(",", ""))
             if ratio > 0 and abs(median * ratio - ceo_total) <= ceo_total * RATIO_TOLERANCE:
                 return PayRatio(ratio, median, ceo_total, paragraph_id)
