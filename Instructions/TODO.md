@@ -148,11 +148,13 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       duplicate key); guidance ranges written "$60-65 billion" / "12-15%" (Meta, 0 -> 30
       verified); "compared with <last year's quarter>" read as the guided period, and an outlook
       heading ("Fourth Quarter 2026 Guidance") dropped from its section (Amazon, 0 -> 8).
-      Left: research reports for the seven, and their per-company concept gaps in the latest
-      fiscal year: Amazon has no total
-      liabilities tag (as AMD/Intel); Alphabet, Microsoft and Tesla no total D&A (EV/EBITDA);
-      Visa no company-wide diluted EPS (it reports per class); Visa and Mastercard have no cost
-      of revenue, so gross margin shows missing rather than "not applicable". `[code]`
+      Concept gaps (2026-12-05, ADR-0075): Alphabet's D&A is its `us-gaap:Depreciation` line and
+      Microsoft's a depreciation + intangibles-amortization composite, so both have EBITDA and
+      EV/EBITDA; Visa and Mastercard mark cost of revenue, gross profit and gross margin not
+      applicable (new override key `not_applicable`). Left: research reports for the seven;
+      Tesla's EV/EBITDA (its standard tags fall ~16% short of its own D&A line, so it stays
+      missing); Amazon has no total liabilities tag (as AMD/Intel); Visa reports no
+      company-wide diluted EPS (per class only). `[code]`
 - [x] **Microsoft's and Mastercard's 10-K sections were shifted one item**: fixed 2026-11-30.
       Both print the item as a running page header ("PART II / Item 7", Mastercard the full
       title) atop every page, and the last occurrence of each item was taken as its heading. Now

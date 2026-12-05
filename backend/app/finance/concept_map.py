@@ -128,6 +128,8 @@ def load_concept_map(*, ticker: str = "", cik: str = "", sector: str | None = No
     resolved_sector = _resolve_sector(sector, override)
     applicability = _load_yaml("sector_applicability.yaml").get("sectors", {})
     sector_map = applicability.get(resolved_sector, applicability.get("standard", {}))
+    # A company can rule out metrics its sector keeps (Visa, Mastercard: no cost of revenue).
+    sector_map = {**sector_map, **dict.fromkeys(override.get("not_applicable", []), False)}
 
     footnote = base.get("footnote_metrics", {})
     return ConceptMap(

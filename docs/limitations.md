@@ -37,7 +37,12 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
 - Banks get no gross margin, operating income, capex, free cash flow, current ratio or similar
   industrial figures (banks do not report them). These are marked
   "not applicable" by sector rules (DR-042). Bank-specific measures (net interest margin, CET1)
-  are not computed.
+  are not computed. Visa and Mastercard report no cost of revenue, so their gross profit and
+  gross margin are "not applicable" too (ADR-0075).
+- Tesla has no EBITDA or EV/EBITDA: its cash-flow line "Depreciation, amortization and
+  impairment" uses its own tag, and the standard tags it files add up to about 16% less
+  (ADR-0075). Microsoft's D&A is the sum of its depreciation and intangibles amortization,
+  within 5% of its own cash-flow line.
 - Some filings parse imperfectly. Intel's filings have no "Item N" headings and are sectioned by
   their own titles; its FY2021–2023 10-Ks still open with an unlabelled "Filing text" section.
   JPMorgan's 10-K and 10-Q name their items only in a cross-reference table and are sectioned by

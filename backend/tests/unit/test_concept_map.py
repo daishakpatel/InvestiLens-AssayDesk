@@ -84,6 +84,25 @@ def test_amd_pretax_income_uses_its_statement_line_first() -> None:
     assert load_concept_map(ticker="NVDA").tags("pretax_income") == tags[1:]
 
 
+def test_alphabet_da_is_its_depreciation_line() -> None:
+    """Alphabet's cash-flow line is "Depreciation of property and equipment" (FY2025 21,136M)."""
+    tags = load_concept_map(ticker="GOOGL").tags("depreciation_amortization")
+    assert tags[-1] == "us-gaap:Depreciation"
+    assert "us-gaap:Depreciation" not in load_concept_map(ticker="NVDA").tags(
+        "depreciation_amortization"
+    )
+
+
+def test_payment_networks_have_no_cost_of_revenue() -> None:
+    """Visa and Mastercard report no cost of revenue: gross margin is N/A, not missing (DR-042)."""
+    for ticker in ("V", "MA"):
+        cmap = load_concept_map(ticker=ticker)
+        assert cmap.sector == "standard"
+        assert not any(cmap.applies(m) for m in ("gross_margin", "gross_profit", "cost_of_revenue"))
+        assert cmap.applies("ev_ebitda") and cmap.applies("operating_margin")
+    assert load_concept_map(ticker="NVDA").applies("gross_margin")
+
+
 # --- DR-021: NVIDIA non-calendar fiscal year end (DoD #3) ----------------------------
 def test_nvidia_fiscal_year_end_is_last_sunday_of_january() -> None:
     facts = _facts("NVDA")

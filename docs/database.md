@@ -89,9 +89,11 @@ year end) and at the latest close (`period_type` LATEST, `period` = the price da
 `derived:<TICKER>:<metric>:<date>`); the latest-close rows are rebuilt with every price run.
 Since Phase 7h (ADR-0046) the latest-close rows use TTM figures as filed by the price date (P/E =
 market cap / TTM net income, `quality_flags.basis.figures` = "TTM to <quarter end> …"); fiscal-year
-rows keep that year's figures. Composite tags (`composite:depreciation_amortization` for AMD and
-Intel, from `concept_overrides/*.yaml` `composite_tags`) are summed per period and filing at load
-time; `minority_interest` and `preferred_stock` are new stock metrics for enterprise value.
+rows keep that year's figures. Composite tags (`composite:depreciation_amortization` for AMD,
+Intel and Microsoft, from `concept_overrides/*.yaml` `composite_tags`) are summed per period and
+filing at load time; `minority_interest` and `preferred_stock` are new stock metrics for
+enterprise value. An override's `not_applicable` list marks metrics N/A for that company alone
+(Visa, Mastercard: no cost of revenue, so gross profit and margin; ADR-0075).
 
 Base metrics and derived fourth quarters follow the same rule (ADR-0034): a base annual metric is
 `xbrl:<TICKER>:<metric>:FY<year>` and a derived Q4 is `derived:<TICKER>:<metric>:Q4-FY<year>`. A base

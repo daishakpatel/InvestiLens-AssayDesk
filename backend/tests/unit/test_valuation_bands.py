@@ -276,6 +276,35 @@ def test_composite_depreciation_and_amortization(ticker: str, expected: Decimal)
     assert len(composite.component_ids) == 2
 
 
+def test_microsoft_composite_depreciation_and_amortization() -> None:
+    # MSFT FY2026 notes: depreciation $34.3B + intangibles amortization $4.7B. Its cash-flow line,
+    # "Depreciation, amortization, and other" ($38,534M), uses Microsoft's own tag.
+    parts = [("us-gaap:Depreciation", 34_300), ("us-gaap:AmortizationOfIntangibleAssets", 4_700)]
+    facts = [
+        FactView(
+            concept_tag=tag,
+            period_start=date(2025, 7, 1),
+            period_end=date(2026, 6, 30),
+            period_type="duration",
+            value=Decimal(millions) * 1_000_000,
+            unit="USD",
+            accession_number="0001193125-26-323660",
+            filed_date=date(2026, 7, 29),
+            fact_id=i + 1,
+        )
+        for i, (tag, millions) in enumerate(parts)
+    ]
+    cmap = load_concept_map(ticker="MSFT")
+    selection = select_metric(
+        with_composites(facts, cmap.composites),
+        cmap,
+        "depreciation_amortization",
+        period_end=date(2026, 6, 30),
+    )
+    assert selection is not None and selection.value == Decimal(39_000_000_000)
+    assert selection.source_tag == "composite:depreciation_amortization"
+
+
 def test_a_composite_needs_every_component() -> None:
     cmap = load_concept_map(ticker="INTC")
     partial = [f for f in _recorded("INTC") if f.concept_tag == "us-gaap:Depreciation"]

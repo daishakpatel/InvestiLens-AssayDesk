@@ -1,0 +1,19 @@
+# Company-level concept overrides for Microsoft (CIK 0000789019), seed universe (ADR-0075).
+# Microsoft's cash-flow line "Depreciation, amortization, and other" uses its own tag, which
+# companyfacts does not carry. Its notes tag depreciation and intangibles amortization:
+# FY2026 34.3B + 4.7B = 39.0B against the line's 38,534M; FY2025 28.0B vs 29,433M; FY2024
+# 20.0B vs 20,958M. The gap (within 5%) is the line's "other", under 1% of EBITDA. Finance-lease
+# amortization is not added: depreciation already includes it (FY2026 would overshoot by 5.4B).
+cik: "0000789019"
+ticker: MSFT
+
+composite_tags:
+  composite:depreciation_amortization:
+    - us-gaap:Depreciation
+    - us-gaap:AmortizationOfIntangibleAssets
+
+flow_metrics:
+  depreciation_amortization:
+    - us-gaap:DepreciationDepletionAndAmortization
+    - us-gaap:DepreciationAndAmortization
+    - composite:depreciation_amortization

@@ -1,0 +1,12 @@
+# Company-level concept overrides for Alphabet (CIK 0001652044), seed universe (ADR-0075).
+# Alphabet tags no total depreciation & amortization. Its cash-flow statement's line is
+# "Depreciation of property and equipment", tagged us-gaap:Depreciation (FY2025 21,136M, the
+# statement's own figure); amortization of intangibles is folded into "other" and not shown.
+cik: "0001652044"
+ticker: GOOGL
+
+flow_metrics:
+  depreciation_amortization:
+    - us-gaap:DepreciationDepletionAndAmortization
+    - us-gaap:DepreciationAndAmortization
+    - us-gaap:Depreciation

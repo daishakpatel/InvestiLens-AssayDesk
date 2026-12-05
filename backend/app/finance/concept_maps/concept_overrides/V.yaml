@@ -5,3 +5,10 @@
 cik: "0001403161"
 ticker: V
 sum_share_classes: false
+
+# A payment network has no cost of revenue (its expenses are operating expenses), so gross profit
+# and gross margin are N/A rather than missing (DR-042, ADR-0075).
+not_applicable:
+  - cost_of_revenue
+  - gross_profit
+  - gross_margin
