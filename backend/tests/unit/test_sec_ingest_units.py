@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from datetime import date
+from unittest.mock import MagicMock
+
+import pytest
 
 from app.config import Settings
 from app.ingestion.documents.eightk_items import item_codes_in_document
+from app.ingestion.sec import poller
 from app.ingestion.sec.pipeline import _within_backfill
 from app.ingestion.sec.xbrl import parse_companyfacts
 from app.providers.mocks._fixtures import fixture_gzip_bytes
@@ -79,6 +83,25 @@ def test_within_backfill_window() -> None:
     )
     assert _within_backfill(recent_10k, settings, today) is True
     assert _within_backfill(old_10k, settings, today) is False
+
+
+def test_poller_counts_only_filings_ingest_would_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Form 4 or a filing older than its backfill window is never stored, so it must never
+    count as new: the poll would re-run the whole refresh chain on every pass."""
+
+    def ref(form: str, accession: str, filed: str) -> FilingRef:
+        return FilingRef("1", form, accession, "d", filed, None, "u")
+
+    sec = MagicMock()
+    sec.list_filings.return_value = [
+        ref("4", "form-4", "2026-12-01"),
+        ref("10-K", "too-old", "2001-02-01"),
+        ref("10-K", "stored", "2026-02-01"),
+        ref("10-Q", "new-10q", "2026-11-01"),
+    ]
+    monkeypatch.setattr(poller, "filing_exists", lambda _session, accession: accession == "stored")
+    found = poller.find_new_accessions(MagicMock(), "1", sec=sec, today=date(2026, 12, 6))
+    assert found == ["new-10q"]
 
 
 def test_mock_source_lists_filings_and_facts() -> None:

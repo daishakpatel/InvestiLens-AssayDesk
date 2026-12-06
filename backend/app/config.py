@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     # Local stand-in for the price-eod schedule: catch stale prices up when the API starts.
     # Leave off wherever Celery Beat runs, or every API instance would refetch at boot.
     refresh_prices_on_startup: bool = Field(default=False)
+    # The same for SEC filings (ADR-0076): ingest what EDGAR has that we lack at API start, with
+    # no model calls (no credit spent). Leave off wherever Celery Beat runs the EDGAR poll.
+    ingest_filings_on_startup: bool = Field(default=False)
     price_rate_limit_per_sec: float = Field(default=2.0)  # hourly cap handled by low volume+cache
     backfill_price_years: int = Field(default=5)  # 5y daily history for valuation bands
 

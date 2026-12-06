@@ -180,8 +180,18 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 - [x] **News is sample data**: fixed in the dev database, see "Done", 2026-11-02. The fixtures,
       eval report and public demo stay synthetic on purpose.
 - [x] **News runs fail when the embedding call fails**: fixed 2026-11-05, see "Done". `[code]`
-- [ ] **New SEC filings arrive only when ingestion is run by hand** locally. Prices catch up at
-      API start; filings have no equivalent. `[code]`
+- [x] **New SEC filings arrive only when ingestion is run by hand**: fixed 2026-12-06 (ADR-0076).
+      `INGEST_FILINGS_ON_STARTUP=true` ingests new filings at API start, after prices, and rebuilds
+      everything computed from them with no model calls; embeddings and AI summaries wait for
+      the next embedding run or full refresh. On the way: the EDGAR poll counted every unstored
+      accession (Form 4s, old filings; ~900 per company, JPM ~26,000) as new, so Beat would
+      have re-run every company's full refresh each pass; it now counts only what ingest
+      stores. First run: 17 filings for 7 companies, 148 s, 0 model calls; 922 passages wait
+      to be embedded. `[code]`
+- [ ] **Late-filing notices show the filing date as their period**: EDGAR's `reportDate` for
+      an NT 10-Q/10-K is the filing date (NVIDIA's 2026-12-04 notice says "For Period Ended:
+      October 25, 2026"), so `filings.period_end` and the red-flag snippet name the wrong
+      period. The notice's own "For Period Ended" line should be read instead. `[code]`
 - [ ] Prices refresh only at API start, and the check is "older than 12 hours", not "has the
       market closed since". Fine for local use; a hosted deploy uses the `price-eod` schedule. `[code]`
 

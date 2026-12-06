@@ -46,6 +46,7 @@ from app.config import get_settings
 from app.db import _session_factory
 from app.ingestion.prices.pipeline import refresh_stale_prices
 from app.observability import metrics as metrics_module
+from app.tasks.ingestion import catch_up_filings
 from app.utils.logging import bind_request_id, get_logger, log_event
 
 API_V1_PREFIX = "/api/v1"
@@ -61,12 +62,35 @@ def _catch_up_prices() -> None:
         log_event(logger, logging.ERROR, "price.catch_up.failed", error=str(exc))
 
 
+def _catch_up_filings() -> None:
+    try:
+        new = catch_up_filings()
+        log_event(logger, logging.INFO, "sec.catch_up", new_filings=new)
+    except Exception as exc:  # a failed catch-up must never take the API down with it
+        log_event(logger, logging.ERROR, "sec.catch_up.failed", error=str(exc))
+
+
+def _catch_up(jobs: list[Callable[[], None]]) -> None:
+    for job in jobs:
+        job()
+
+
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
-    if get_settings().refresh_prices_on_startup:
-        # A laptop is off when the price-eod schedule fires, so catch up once at start, in the
-        # background so the API is ready immediately (ADR-0035).
-        threading.Thread(target=_catch_up_prices, name="price-catch-up", daemon=True).start()
+    settings = get_settings()
+    jobs = [
+        job
+        for on, job in (
+            (settings.refresh_prices_on_startup, _catch_up_prices),
+            (settings.ingest_filings_on_startup, _catch_up_filings),
+        )
+        if on
+    ]
+    if jobs:
+        # A laptop is off when the schedules fire, so catch up once at start, in the background
+        # so the API is ready immediately (ADR-0035, ADR-0076). Prices first, so a new filing's
+        # valuation uses today's close.
+        threading.Thread(target=_catch_up, args=(jobs,), name="catch-up", daemon=True).start()
     yield
 
 

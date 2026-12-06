@@ -8,6 +8,7 @@ tracking (JOB-001/002).
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from celery import Task
@@ -37,9 +38,11 @@ from app.repositories import companies as company_repo
 from app.tasks.base import RETRY_KWARGS, job_task
 from app.tasks.celery_app import celery_app
 from app.thesis.links import refresh_company_theses
+from app.utils.logging import get_logger, log_event
 from app.utils.storage import get_object_storage
 
 _SEED_TICKERS = ["NVDA", "AAPL", "JPM"]
+logger = get_logger(__name__)
 
 
 @celery_app.task(bind=True, queue="ingestion", name="fetch_sec_filings", **RETRY_KWARGS)
@@ -153,13 +156,17 @@ def poll_edgar_new_filings(self: Task, tickers: list[str] | None = None) -> dict
     return new_counts
 
 
-def _refresh_one(ticker: str) -> None:
-    """Full single-company pipeline, run inline (used by the refresh task + chainable)."""
+def _refresh_one(ticker: str, *, models: bool = True) -> None:
+    """Full single-company pipeline, run inline (used by the refresh task + chainable).
+
+    `models=False` (the app-start catch-up, ADR-0076) skips prices and news and every step that
+    calls an LLM or embedding model; the next full refresh does them, as each is idempotent."""
     storage = get_object_storage()
     with session_scope() as session:
         ingest_company(session, ticker, storage=storage)
-    ingest_prices_for_tickers(_session_factory(), [ticker])
-    ingest_news_for_tickers(_session_factory(), [ticker])
+    if models:
+        ingest_prices_for_tickers(_session_factory(), [ticker])
+        ingest_news_for_tickers(_session_factory(), [ticker])  # embeds headlines
     with session_scope() as session:
         company = company_repo.get_by_ticker(session, ticker)
         if company is None:
@@ -167,7 +174,8 @@ def _refresh_one(ticker: str) -> None:
         # Same chain as the ingest: a new earnings 8-K's EX-99 exhibits, fetched above, are
         # parsed and embedded here within one poll interval (FR-EX-015).
         parse_company_documents(session, company.id, storage=storage)
-        embed_all(session)  # commits the parse too, so a 429 later in the backlog keeps both
+        if models:
+            embed_all(session)  # commits the parse too, so a 429 later in the backlog keeps both
         build_company_metrics(session, company)
         build_company_ratios(session, company)
         build_company_valuation(session, company)
@@ -176,13 +184,45 @@ def _refresh_one(ticker: str) -> None:
         build_company_earnings_quality(session, company)
         build_company_footnotes(session, company)
         scan_company(session, company)  # after metrics: the Beneish flag reads them (FR-RF-007)
-        summarize_company_notes(session, company)  # a new 10-K's notes (FR-FN-009)
+        if models:
+            summarize_company_notes(session, company)  # a new 10-K's notes (FR-FN-009)
         build_company_governance(session, company)  # a new proxy (FR-GV-004)
-        extract_company_facts(session, company)
-        extract_company_guidance(session, company)  # a new release's outlook (FR-GD-003)
+        if models:
+            extract_company_facts(session, company)
+            extract_company_guidance(session, company)  # a new release's outlook (FR-GD-003)
         build_company_guidance(session, company)
-        after_filings(session, company)  # a post-earnings brief, or its 10-Q version (FR-EB-008)
+        if models:
+            after_filings(session, company)  # a post-earnings brief, or its 10-Q (FR-EB-008)
         refresh_company_theses(session, company)  # KPIs and evidence links (FR-TH-007)
+
+
+def catch_up_filings() -> dict[str, int]:
+    """App-start stand-in for the EDGAR poll (ADR-0076): a laptop is off when Beat would poll,
+    so ingest what EDGAR has and we lack, and rebuild everything computed from it. No model is
+    called, so starting the API never spends credit: new passages wait for the next embedding
+    run, and note summaries, proxy and guidance extraction and briefs for the next full refresh.
+    One company's failure is logged and the rest go on. Returns new filings per ticker."""
+    with session_scope() as session:
+        companies = [(c.ticker, c.cik) for c in company_repo.list_active(session)]
+    found: dict[str, int] = {}
+    for ticker, cik in companies:
+        try:
+            with session_scope() as session:
+                found[ticker] = len(find_new_accessions(session, cik))
+            if found[ticker]:
+                _refresh_one(ticker, models=False)
+        except Exception as exc:  # one company never stops the rest
+            log_event(logger, logging.ERROR, "sec.catch_up.failed", ticker=ticker, error=str(exc))
+    new = {t: n for t, n in found.items() if n}
+    if new:
+        log_event(
+            logger,
+            logging.WARNING,  # surfaced: model steps are deferred, not done
+            "sec.catch_up.deferred",
+            tickers=sorted(new),
+            deferred="embeddings, news, note summaries, proxy and guidance extraction, briefs",
+        )
+    return new
 
 
 @celery_app.task(bind=True, queue="interactive", name="refresh_company_data", **RETRY_KWARGS)

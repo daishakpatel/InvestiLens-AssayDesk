@@ -10,8 +10,11 @@ from __future__ import annotations
 import inspect
 import json
 import threading
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.routing import APIRoute, iter_route_contexts
@@ -21,6 +24,7 @@ from pydantic import ValidationError
 from app.config import get_settings
 from app.db import get_db
 from app.main import API_V1_PREFIX, REQUEST_ID_HEADER, app
+from app.repositories import companies as company_repo
 from app.schemas.chat import MAX_QUESTION_LENGTH, ChatRequest
 
 _OPENAPI_PATH = Path(__file__).resolve().parents[3] / "docs" / "openapi.json"
@@ -158,9 +162,57 @@ def test_start_up_price_catch_up_runs_only_when_switched_on(
         with TestClient(app):
             pass
         for thread in threading.enumerate():
-            if thread.name == "price-catch-up":
+            if thread.name == "catch-up":
                 thread.join(timeout=5)
         assert calls == ["ran"]
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+def test_start_up_filing_catch_up_runs_after_prices_when_switched_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0076: filings catch up at start only when asked, after prices, off the start-up path."""
+    import app.main as main_module
+
+    calls: list[str] = []
+    monkeypatch.setattr(main_module, "_catch_up_prices", lambda: calls.append("prices"))
+    monkeypatch.setattr(main_module, "_catch_up_filings", lambda: calls.append("filings"))
+    monkeypatch.setenv("REFRESH_PRICES_ON_STARTUP", "true")
+    monkeypatch.setenv("INGEST_FILINGS_ON_STARTUP", "true")
+    get_settings.cache_clear()
+    try:
+        with TestClient(app):
+            pass
+        for thread in threading.enumerate():
+            if thread.name == "catch-up":
+                thread.join(timeout=5)
+        assert calls == ["prices", "filings"]
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+
+
+def test_filing_catch_up_refreshes_without_models_and_isolates_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ADR-0076: only companies with new filings are refreshed, with no model calls, and one
+    company's failure is logged while the rest go on."""
+    from app.tasks import ingestion as tasks
+
+    companies = [SimpleNamespace(ticker=t, cik=c) for t, c in (("A", "1"), ("B", "2"), ("C", "3"))]
+    new = {"1": ["x"], "2": [], "3": ["y", "z"]}
+    refreshed: list[tuple[str, bool]] = []
+
+    def refresh(ticker: str, *, models: bool = True) -> None:
+        if ticker == "A":
+            raise RuntimeError("EDGAR down")
+        refreshed.append((ticker, models))
+
+    monkeypatch.setattr(tasks, "session_scope", lambda: nullcontext(MagicMock()))
+    monkeypatch.setattr(company_repo, "list_active", lambda _session: companies)
+    monkeypatch.setattr(tasks, "find_new_accessions", lambda _session, cik: new[cik])
+    monkeypatch.setattr(tasks, "_refresh_one", refresh)
+    assert tasks.catch_up_filings() == {"A": 1, "C": 2}
+    assert refreshed == [("C", False)]
