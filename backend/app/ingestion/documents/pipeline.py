@@ -15,10 +15,13 @@ segmented and stored on the document (Phase 7f, FR-FN-001).
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Any
 
+from selectolax.parser import HTMLParser
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -196,7 +199,8 @@ def parse_and_chunk(
     def work() -> ChunkCounts:
         document = session.get(Document, filing.document_id)
         if document is not None and document.document_type == LATE_FILING_NOTICE:
-            return _note_late_filing(document, filing)
+            notice = html_bytes or storage.get(filing.raw_document_location or "")
+            return _note_late_filing(document, filing, notice)
         raw = (
             html_bytes
             if html_bytes is not None
@@ -218,8 +222,30 @@ def parse_and_chunk(
     return _run(session, filing.company_id, filing.accession_number or str(filing.id), work)
 
 
-def _note_late_filing(document: Document, filing: Filing) -> ChunkCounts:
+_NOTICE_PERIOD = re.compile(
+    r"\bFor\s+(?:the\s+)?Period\s+Ended:?\s*([A-Z][a-z]+\s+\d{1,2},\s*\d{4})"
+)
+
+
+def notice_period(raw: bytes, filed: date | None, reported: date | None) -> date | None:
+    """The late report's period: the notice's own "For Period Ended" line (Form 12b-25), because
+    EDGAR's reportDate for an NT form can be its filing date (NVIDIA, 2026-12-04). Without that
+    line, EDGAR's date only when it precedes the filing; else unknown, never the filing date."""
+    root = HTMLParser(raw).body
+    text = " ".join((root.text(separator=" ") if root else "").split())
+    if found := _NOTICE_PERIOD.search(text):
+        try:
+            return datetime.strptime(
+                " ".join(found.group(1).replace(",", ", ").split()), "%B %d, %Y"
+            ).date()
+        except ValueError:
+            pass  # a misspelt month: fall back to EDGAR's date below
+    return reported if reported and (filed is None or reported < filed) else None
+
+
+def _note_late_filing(document: Document, filing: Filing, raw: bytes) -> ChunkCounts:
     """An NT 10-K / NT 10-Q: record what it is late for, nothing to chunk or embed (FR-EX-014)."""
+    filing.period_end = notice_period(raw, filing.filing_date, filing.period_end)
     form = filing.filing_type or ""
     document.doc_metadata = {
         **(document.doc_metadata or {}),

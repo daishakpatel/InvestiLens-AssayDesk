@@ -188,10 +188,11 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       have re-run every company's full refresh each pass; it now counts only what ingest
       stores. First run: 17 filings for 7 companies, 148 s, 0 model calls; 922 passages wait
       to be embedded. `[code]`
-- [ ] **Late-filing notices show the filing date as their period**: EDGAR's `reportDate` for
-      an NT 10-Q/10-K is the filing date (NVIDIA's 2026-12-04 notice says "For Period Ended:
-      October 25, 2026"), so `filings.period_end` and the red-flag snippet name the wrong
-      period. The notice's own "For Period Ended" line should be read instead. `[code]`
+- [x] **Late-filing notices showed the filing date as their period**: fixed 2026-12-06. EDGAR's
+      `reportDate` for an NT 10-Q/10-K can be the filing date (NVIDIA's 2026-12-04 notice), so the
+      parse step now reads the notice's own "For Period Ended" line (`notice_period`), else keeps
+      EDGAR's date only if it precedes the filing, else none. NVIDIA's notice re-parsed and its
+      red flag re-detected: "Form 10-Q for the period ended 2026-10-25". `[code]`
 - [ ] Prices refresh only at API start, and the check is "older than 12 hours", not "has the
       market closed since". Fine for local use; a hosted deploy uses the `price-eod` schedule. `[code]`
 

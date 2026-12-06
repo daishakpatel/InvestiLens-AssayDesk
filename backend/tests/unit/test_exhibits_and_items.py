@@ -18,7 +18,7 @@ from app.config import Settings, get_settings
 from app.ingestion.documents.blocks import Block
 from app.ingestion.documents.chunker import FilingMeta
 from app.ingestion.documents.eightk_items import item_codes_in_document, parse_item_heading
-from app.ingestion.documents.pipeline import chunk_filing_html
+from app.ingestion.documents.pipeline import chunk_filing_html, notice_period
 from app.ingestion.documents.sections import detect_sections, section_key
 from app.ingestion.sec.pipeline import _listing_since, _within_backfill
 from app.providers.mocks._fixtures import fixture_gzip_bytes, fixture_path
@@ -338,3 +338,20 @@ def test_fixture_manifest_marks_synthetic_forms() -> None:
     synthetic = {f["form"] for f in manifest["filings"] if f.get("synthetic")}
     assert synthetic == {"NT 10-K", "NT 10-Q", "8-K/A"}
     assert b"SYNTHETIC TEST FIXTURE" in fixture_gzip_bytes("nvda", "nt10k.htm.gz")
+
+
+def test_late_notice_period_comes_from_the_notice() -> None:
+    """FR-EX-014: EDGAR's reportDate for an NT form is its filing date (NVIDIA's 2026-12-04
+    NT 10-Q), so the notice's own "For Period Ended" line gives the late report's period."""
+    cover = (
+        b"<html><body><p>&#9744; Form 20-F &#9746; Form 10-Q</p>"
+        b"<p>For Period Ended:&nbsp;October 25, 2026</p>"
+        b"<p>&#9744; Transition Report on Form 10-K</p>"
+        b"<p>For the Transition Period Ended: </p></body></html>"
+    )
+    filed = date(2026, 12, 4)
+    assert notice_period(cover, filed, filed) == date(2026, 10, 25)
+    # No line to read: EDGAR's date only when it precedes the filing; never the filing date.
+    assert notice_period(b"<p>no cover</p>", filed, date(2026, 10, 25)) == date(2026, 10, 25)
+    assert notice_period(b"<p>no cover</p>", filed, filed) is None
+    assert notice_period(b"<p>no cover</p>", filed, None) is None

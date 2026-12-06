@@ -194,7 +194,7 @@ EDGAR acceptance time), and `news`. A filing's `published_at` is also its accept
 | `items_mismatch` | 8-K, 8-K/A | true when the two lists differ (both kept; the index list is what `filings.items` holds) |
 | `exhibits_checked` | 8-K with Item 2.02 / 7.01 / 8.01 | its filing index was read once, so it is not re-read every run |
 | `supplemental` | DEFA14A | additional proxy soliciting material |
-| `notice_for`, `period_end` | late_filing_notice | the form it is late for (`10-K` / `10-Q`) and its period |
+| `notice_for`, `period_end` | late_filing_notice | the form it is late for (`10-K` / `10-Q`) and its period: the notice's own "For Period Ended" line, else EDGAR's `reportDate` only if before the filing date (for NT forms it can be the filing date); also written to `filings.period_end` |
 | `parent_accession`, `exhibit_type`, `filename`, `size_bytes` | earnings_release | the 8-K it came with, `EX-99.1` etc. |
 | `notes` | 10-K, 10-Q (Phase 7f) | `{taxonomy: "note_taxonomy_v1", low_confidence, items: [{note_id, number, title, category, also_matches, paragraph_ids}]}`, written at parse time (ADR-0044) |
 | `proxy_sections` | DEF 14A, DEFA14A (Phase 7g) | governance sections found at parse time (`board`, `summary_compensation_table`, …) |
