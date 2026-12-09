@@ -214,8 +214,13 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 - [x] Alerts: `POST /alerts` takes no `config` (price-move threshold, news category);
       `Notification` has no ticker. Done in Phase 7a (ADR-0039): typed `params`, `ticker` on
       notifications, `/alerts` settings page. `[code]` / `[notes]`
-- [ ] Email: no delivery provider for verify-email / password-reset; `email_verified_at` gates
-      nothing; SMTP backend unproven. `[code]` / `[notes]`
+- [x] Email: verify-email and password-reset links are now emailed (ADR-0077), 2026-12-08: a
+      background task after the response sends `APP_URL/verify-email?token=` or
+      `/reset-password?token=`; new pages open them, sign-in has "Forgot password?". The reset
+      answer no longer differs for a rate-limited account (was 429, a user-enumeration leak).
+      Alert email goes only to verified addresses (the Alerts page offers the link). SMTP has a
+      timeout, retry on transient errors, logging and `SMTP_STARTTLS`; unit-tested with a fake
+      server. Left: no provider chosen (owner), so the default still only logs. `[code]`
 - [x] Alerts (Phase 7a leftovers), fixed 2026-11-17 (ADR-0064): `filing:<id>` evidence ids now
       resolve via `GET /sources/{id}` (filing named, EDGAR link); email goes out from a committed
       outbox (`notifications.emailed_at`), so a crash repeats at most one email; `price_move`

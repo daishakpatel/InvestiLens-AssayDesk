@@ -302,6 +302,7 @@ def test_email_goes_out_from_the_committed_outbox(
     monkeypatch.setattr(session, "commit", session.flush)  # keep writes in the test transaction
     company = _company(session, "EML")
     user = _user(session, "emailme@example.com")
+    user.email_verified_at = _later(0)
     _alert(session, user, company, channels=["in_app", "email"])
     _ingest_8k(session, company, at=_later(1))
 
@@ -329,6 +330,17 @@ def test_email_goes_out_from_the_committed_outbox(
     assert check_and_dispatch(session, now=_later(3)) == 0
     assert send_pending_emails(session, _FlakyBackend()) == 0
     assert len(captured) == 1
+
+
+def test_unverified_address_gets_in_app_only(session: Session) -> None:
+    """ADR-0077: an email alert is emailed only to an address its owner has verified."""
+    company = _company(session, "UNV")
+    user = _user(session, "unverified@example.com")
+    _alert(session, user, company, channels=["in_app", "email"])
+    _ingest_8k(session, company, at=_later(1))
+    assert check_and_dispatch(session, now=_later(2)) == 1
+    [notif] = session.scalars(select(Notification).where(Notification.user_id == user.id)).all()
+    assert notif.channel == "in_app"
 
 
 def test_notifications_endpoint_returns_dispatched(session: Session) -> None:

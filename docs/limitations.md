@@ -98,8 +98,10 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
 - **Logged:** request IDs, routes, latencies, error classes and token counts. Thesis text, chat
   questions and draft notes are kept out of logs and metric labels (SEC-TH-002). Model prompts
   are not logged.
-- **Not built:** no email delivery, so verification and password-reset tokens are created but
-  never sent. No SSO, no 2FA, no audit log of who viewed what.
+- **Email:** verification and password-reset links go out through SMTP once
+  `NOTIFICATION_EMAIL_BACKEND=smtp` is set; no provider is chosen, so by default they are only
+  logged (without the link). Alert email goes only to verified addresses (ADR-0077).
+- **Not built:** no SSO, no 2FA, no audit log of who viewed what.
 - **Rate limits** are in-memory per process unless `RATE_LIMIT_BACKEND=redis`. The brief
   regeneration and thesis-draft limits are always in-memory.
 
@@ -122,7 +124,7 @@ line when it is fixed.
 | Live model declines 8.5% of answerable questions; judge faithfulness not measured | Open: live numbers in `docs/eval/live.md` | [21 — evaluation](../Instructions/21_phase5b_evaluation_framework.md) |
 | Load test never run against a deployed stack | Open | [22 — observability](../Instructions/22_phase5c_observability_and_security.md) |
 | Public demo not yet deployed | Open: ready, needs the owner's Render account | [37 — this phase](../Instructions/37_phase7l_measured_results_and_polish.md) |
-| No email delivery for verification and password reset | Open | [17 — auth](../Instructions/17_phase4b_auth_and_users.md) |
+| No email provider chosen (SMTP backend works; default only logs) | Open | [17 — auth](../Instructions/17_phase4b_auth_and_users.md) |
 
 ## How I'd validate this with a real analyst
 

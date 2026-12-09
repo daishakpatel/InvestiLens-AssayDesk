@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
+import app.api.auth as auth_api
 from app.auth import passwords, service
 from app.auth.ratelimit import LoginThrottle
 from app.config import get_settings
@@ -34,6 +35,7 @@ from app.models import (
     User,
     Watchlist,
 )
+from app.notifications.sender import EmailBackend
 
 _P = "/api/v1"
 _PW = "correct horse battery staple"
@@ -299,6 +301,59 @@ def test_email_verification_and_password_reset(client: TestClient, session: Sess
     assert passwords.verify_password("a brand new password 1", refreshed.password_hash)
     # No account → neutral None (no user enumeration).
     assert service.request_password_reset(session, email="nobody@example.com") is None
+
+
+def _token_in(body: str) -> str:
+    return body.split("?token=")[1].split()[0]
+
+
+def test_verify_and_reset_links_are_emailed(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """AUTH-003, ADR-0077: registering emails a verify link, a reset request emails a reset link,
+    and the reset answer is the same for an unknown address and a rate-limited one."""
+    sent: list[tuple[str, str]] = []
+
+    class _Capture(EmailBackend):
+        def send(self, *, to: str, subject: str, body: str) -> None:
+            sent.append((to, body))
+
+    monkeypatch.setattr(auth_api, "get_email_backend", lambda settings=None: _Capture())
+    headers = {"Authorization": f"Bearer {_register_and_login(client, 'links@example.com')}"}
+    [(to, body)] = sent
+    assert to == "links@example.com" and "/verify-email?token=" in body
+    confirmed = client.post(f"{_P}/auth/verify-email/confirm", json={"token": _token_in(body)})
+    assert confirmed.json()["email_verified"] is True
+    # Already verified: acknowledged, nothing more sent.
+    assert client.post(f"{_P}/auth/verify-email/request", headers=headers).status_code == 202
+    assert len(sent) == 1
+
+    reset_url = f"{_P}/auth/password-reset/request"
+    unknown = client.post(reset_url, json={"email": "nobody@example.com"})
+    for _ in range(4):  # the 4th is over the hourly limit of 3 and answered the same way
+        known = client.post(reset_url, json={"email": "links@example.com"})
+        assert known.status_code == 202 and known.json() == unknown.json()
+    assert len(sent) == 4 and "/reset-password?token=" in sent[-1][1]
+    reset = client.post(
+        f"{_P}/auth/password-reset/confirm",
+        json={"token": _token_in(sent[-1][1]), "new_password": "a brand new password 1"},
+    )
+    assert reset.status_code == 204
+
+
+def test_a_failed_email_does_not_fail_registration(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0077: the send runs after the response; its failure is logged and the user can ask
+    for another link."""
+
+    class _Down(EmailBackend):
+        def send(self, *, to: str, subject: str, body: str) -> None:
+            raise ConnectionError("smtp down")
+
+    monkeypatch.setattr(auth_api, "get_email_backend", lambda settings=None: _Down())
+    body = {"email": "down@example.com", "password": _PW}
+    assert client.post(f"{_P}/auth/register", json=body).status_code == 201
 
 
 def _refresh_with(client: TestClient, token: str) -> int:

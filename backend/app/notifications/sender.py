@@ -4,8 +4,9 @@ Every notification is persisted as an in-app row (durable, readable via `GET /no
 When the alert's channel is `email`, that row is also the outbox: `send_pending_emails` sends it
 after the dispatch that created it has committed, through the configured email backend:
 - `LogEmailBackend` (default) — no SMTP provider is configured in this project, so email is
-  logged (PII-safe: recipient + subject, never body secrets) rather than silently dropped.
-- `SmtpEmailBackend` — real SMTP when the SMTP_* settings are provided.
+  logged (recipient + subject, never the body, so never a reset or verify token).
+- `SmtpEmailBackend` — real SMTP when the SMTP_* settings are provided: timeout, retry on
+  transient failures, optional STARTTLS (ADR-0077). The auth links use the same backends.
 
 Keeping email behind an interface means the alert-dispatch job never knows which backend is live,
 and tests use the log backend with zero network.
@@ -14,8 +15,11 @@ and tests use the log backend with zero network.
 from __future__ import annotations
 
 import logging
+import smtplib
+import time
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
+from email.message import EmailMessage
 from typing import Any
 
 from sqlalchemy import select
@@ -41,24 +45,64 @@ class LogEmailBackend(EmailBackend):
         log_event(logger, logging.INFO, "notification.email.logged", to=to, subject=subject)
 
 
+_SMTP_TIMEOUT_S = 10.0
+_SMTP_ATTEMPTS = 3
+
+
+def _retryable(exc: Exception) -> bool:
+    """4xx replies are transient by RFC 5321; so are dropped or refused connections and timeouts."""
+    if isinstance(exc, smtplib.SMTPResponseException):
+        return 400 <= exc.smtp_code < 500
+    return isinstance(exc, (smtplib.SMTPServerDisconnected, ConnectionError, TimeoutError))
+
+
 class SmtpEmailBackend(EmailBackend):
     def __init__(self, settings: Settings) -> None:
         self._s = settings
 
     def send(self, *, to: str, subject: str, body: str) -> None:
-        import smtplib
-        from email.message import EmailMessage
+        """Send one message, retrying transient failures with backoff; raises on the last one.
 
+        Logs carry the attempt, latency and error class only (no recipient, subject or body)."""
         msg = EmailMessage()
         msg["From"] = self._s.smtp_from
         msg["To"] = to
         msg["Subject"] = subject
         msg.set_content(body)
-        with smtplib.SMTP(self._s.smtp_host, self._s.smtp_port) as smtp:
-            smtp.starttls()
-            if self._s.smtp_user:
-                smtp.login(self._s.smtp_user, self._s.smtp_password)
-            smtp.send_message(msg)
+        for attempt in range(1, _SMTP_ATTEMPTS + 1):
+            started = time.monotonic()
+            try:
+                with smtplib.SMTP(
+                    self._s.smtp_host, self._s.smtp_port, timeout=_SMTP_TIMEOUT_S
+                ) as smtp:
+                    if self._s.smtp_starttls:
+                        smtp.starttls()
+                    if self._s.smtp_user:
+                        smtp.login(self._s.smtp_user, self._s.smtp_password)
+                    smtp.send_message(msg)
+            except Exception as exc:
+                retry = attempt < _SMTP_ATTEMPTS and _retryable(exc)
+                log_event(
+                    logger,
+                    logging.WARNING if retry else logging.ERROR,
+                    "email.smtp.failed",
+                    attempt=attempt,
+                    latency_ms=round((time.monotonic() - started) * 1000),
+                    error=type(exc).__name__,
+                    retrying=retry,
+                )
+                if not retry:
+                    raise
+                time.sleep(2 ** (attempt - 1))
+                continue
+            log_event(
+                logger,
+                logging.INFO,
+                "email.smtp.sent",
+                attempt=attempt,
+                latency_ms=round((time.monotonic() - started) * 1000),
+            )
+            return
 
 
 def get_email_backend(settings: Settings | None = None) -> EmailBackend:
@@ -94,7 +138,8 @@ class NotificationSender:
             event_key=event_key,
             title=title,
             body=body,
-            channel="email" if "email" in channels else "in_app",
+            # Alert email goes only to an address its owner has verified (ADR-0077).
+            channel="email" if "email" in channels and user.email_verified_at else "in_app",
             payload=payload,
         )
         return created is not None

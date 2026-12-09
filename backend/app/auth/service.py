@@ -105,8 +105,6 @@ def register(
         password_hash=passwords.hash_password(password),
         ai_budget_month_usd=settings.default_ai_budget_month_usd,  # NFR-008, ADR-0022
     )
-    # Issue a verification token so a row exists; delivery (email) is Phase 5d.
-    request_email_verification(session, user, settings=settings)
     return user
 
 

@@ -240,6 +240,9 @@ class Settings(BaseSettings):
     smtp_user: str = Field(default="")
     smtp_password: str = Field(default="")
     smtp_from: str = Field(default="alerts@assay-desk.example")
+    smtp_starttls: bool = Field(default=True)  # off only for a local relay or test server
+    # The web app's address, for the links in verify-email and password-reset emails (ADR-0077).
+    app_url: str = Field(default="http://localhost:5173")
     # Alert framework v2 (Phase 7a, ADR-0039). The price-move threshold is now a per-alert param.
     alert_max_per_user: int = Field(default=50)  # keeps the 5-minute dispatch loop bounded
     alert_digest_threshold: int = Field(default=20)  # more events than this in a run -> 1 digest

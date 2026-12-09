@@ -2,13 +2,16 @@
 
 Access tokens are returned in the body; the rotating refresh token is set in an httpOnly, Secure,
 SameSite=Strict cookie scoped to this path (AUTH-002, ADR-0005). Email-verification and
-password-reset are minimal single-use-token flows (AUTH-003); email delivery is Phase 5d, so the
-`request` endpoints acknowledge without leaking whether an account exists.
+password-reset are single-use-token flows (AUTH-003). Their links are emailed by a background
+task once the token has committed (ADR-0077), so a reset request answers alike, and as fast,
+whether or not the account exists.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -17,6 +20,7 @@ from app.auth.service import IssuedTokens
 from app.config import Settings, get_settings
 from app.db import get_db
 from app.models import User
+from app.notifications.sender import get_email_backend
 from app.schemas.auth import (
     AuthMessage,
     EmailVerifyConfirm,
@@ -27,11 +31,32 @@ from app.schemas.auth import (
     TokenResponse,
     UserProfile,
 )
+from app.utils.logging import get_logger, log_event
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 _DB = Depends(get_db, scope="function")
 _CURRENT_USER = Depends(get_current_user)
+logger = get_logger(__name__)
+
+_VERIFY_EMAIL = ("Confirm your email for Assay Desk", "Confirm this address", "/verify-email")
+_RESET_EMAIL = ("Reset your Assay Desk password", "Choose a new password", "/reset-password")
+
+
+def _email_link(to: str, raw: str, kind: tuple[str, str, str]) -> None:
+    """Email a single-use link. Runs after the response; a failure is logged, and the user can
+    ask again (the page says so), since saying more could reveal whether an account exists."""
+    settings = get_settings()
+    subject, action, path = kind
+    body = (
+        f"{action}:\n\n{settings.app_url.rstrip('/')}{path}?token={raw}\n\n"
+        f"The link works once and expires in {settings.email_token_ttl_hours} hours. "
+        "If you didn't ask for this, you can ignore this email."
+    )
+    try:
+        get_email_backend(settings).send(to=to, subject=subject, body=body)
+    except Exception as exc:  # the token stays valid; a new request sends a new link
+        log_event(logger, logging.ERROR, "auth.email.failed", path=path, error=type(exc).__name__)
 
 
 def _profile(user: User) -> UserProfile:
@@ -64,11 +89,13 @@ def _token_response(issued: IssuedTokens) -> TokenResponse:
 
 
 @router.post("/register", status_code=201, response_model=UserProfile)
-def register(body: RegisterRequest, db: Session = _DB) -> UserProfile:
+def register(body: RegisterRequest, tasks: BackgroundTasks, db: Session = _DB) -> UserProfile:
     if get_settings().demo_mode:  # NFR-ME-007: the public demo has one shared sandbox account
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Registration is disabled in the demo.")
     user = service.register(db, email=body.email, password=body.password)
+    raw = service.request_email_verification(db, user)
     db.commit()
+    tasks.add_task(_email_link, user.email, raw, _VERIFY_EMAIL)
     return _profile(user)
 
 
@@ -147,10 +174,15 @@ def delete_me(response: Response, db: Session = _DB, user: User = _CURRENT_USER)
 
 
 @router.post("/verify-email/request", status_code=202, response_model=AuthMessage)
-def request_email_verification(db: Session = _DB, user: User = _CURRENT_USER) -> AuthMessage:
-    service.request_email_verification(db, user)
+def request_email_verification(
+    tasks: BackgroundTasks, db: Session = _DB, user: User = _CURRENT_USER
+) -> AuthMessage:
+    if user.email_verified_at is not None:
+        return AuthMessage(detail="this email is already verified")
+    raw = service.request_email_verification(db, user)
     db.commit()
-    return AuthMessage(detail="verification email sent if required")
+    tasks.add_task(_email_link, user.email, raw, _VERIFY_EMAIL)
+    return AuthMessage(detail="verification email sent")
 
 
 @router.post("/verify-email/confirm", response_model=UserProfile)
@@ -161,10 +193,17 @@ def confirm_email_verification(body: EmailVerifyConfirm, db: Session = _DB) -> U
 
 
 @router.post("/password-reset/request", status_code=202, response_model=AuthMessage)
-def request_password_reset(body: PasswordResetRequest, db: Session = _DB) -> AuthMessage:
-    service.request_password_reset(db, email=body.email)
+def request_password_reset(
+    body: PasswordResetRequest, tasks: BackgroundTasks, db: Session = _DB
+) -> AuthMessage:
+    # Neutral response whether the account exists or its requests are used up (no enumeration).
+    try:
+        raw = service.request_password_reset(db, email=body.email)
+    except service.AccountLocked:
+        raw = None
     db.commit()
-    # Neutral response regardless of whether the account exists (no user enumeration).
+    if raw is not None:
+        tasks.add_task(_email_link, str(body.email), raw, _RESET_EMAIL)
     return AuthMessage(detail="if that account exists, a reset email has been sent")
 
 

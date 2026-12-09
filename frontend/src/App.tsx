@@ -12,6 +12,8 @@ import { NotFound } from "./pages/NotFoundPage";
 // their own chunk, out of the initial bundle.
 const HomePage = lazy(() => import("./pages/HomePage"));
 const AuthPage = lazy(() => import("./pages/AuthPage"));
+const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const CompanyDashboard = lazy(() => import("./pages/CompanyDashboard"));
 // Overview draws charts, so it is lazy too: Recharts must stay out of the entry bundle.
 const OverviewTab = lazy(() => import("./pages/tabs/OverviewTab"));
@@ -71,6 +73,8 @@ export function App() {
       <Route element={<RootLayout />}>
         {/* Sign-in sits on the bare canvas, outside the app shell. */}
         <Route path="login" element={<AuthPage />} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
 
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />

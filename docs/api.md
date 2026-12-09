@@ -172,8 +172,8 @@ flags.
 | POST | `/auth/logout` | Revokes the token family and clears the cookie |
 | GET | `/auth/me` | Current profile (Bearer access token) |
 | DELETE | `/auth/me` | Soft-deletes the account + revokes sessions; hard-delete via a retention job (LGL-007) |
-| POST | `/auth/verify-email/request` · `/auth/verify-email/confirm` | Single-use email-verification token (AUTH-003) |
-| POST | `/auth/password-reset/request` · `/auth/password-reset/confirm` | Single-use reset token; neutral ack (no user enumeration) |
+| POST | `/auth/verify-email/request` · `/auth/verify-email/confirm` | Single-use email-verification token, emailed as an `APP_URL/verify-email?token=` link after the response; a verified address gets no new one (AUTH-003, ADR-0077) |
+| POST | `/auth/password-reset/request` · `/auth/password-reset/confirm` | Single-use reset token, emailed as an `APP_URL/reset-password?token=` link after the response; the same 202 for an unknown or rate-limited address (no user enumeration, ADR-0077) |
 
 Access tokens are HS256 JWTs (15 min, claims `sub`/`exp`/`iat`/`jti`) sent as `Authorization:
 Bearer`; the frontend holds them in memory. Protected routes resolve the user from the verified
@@ -234,7 +234,8 @@ state per period; the body quotes the user's label and threshold and the cited v
 null = every company on the caller's watchlist, evaluated at dispatch time. `params` are
 validated against the type and returned with defaults filled in; an unknown `event_type` or bad
 params returns the RFC 7807 envelope with field-level `errors` (e.g. `body.params.threshold`).
-`channels` ⊆ `in_app`, `email` (default `["in_app"]`). At most `ALERT_MAX_PER_USER` (50) alerts
+`channels` ⊆ `in_app`, `email` (default `["in_app"]`); `email` reaches only a verified address, else
+the notification is in-app only (ADR-0077). At most `ALERT_MAX_PER_USER` (50) alerts
 per user; past that, 422. `PATCH /alerts/{id}` takes any of `params`, `channels`, `enabled`.
 Alerts are user-scoped: another user's id answers 404, never 403. Each `Alert` carries
 `supported: false` when its stored type is no longer in the registry (shown, never dropped).

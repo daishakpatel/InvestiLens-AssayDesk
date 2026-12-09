@@ -1,10 +1,13 @@
+import { useState } from "react";
+
 import { AlertRuleList, NewAlertForm } from "../components/watch/AlertRules";
 import { SignInHint } from "../components/SignInHint";
 import { Container } from "../components/ui/Container";
 import { Section } from "../components/ui/Section";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/States";
+import { apiRequest } from "../lib/apiClient";
 import { useAuth } from "../lib/auth";
-import { useAlertEventTypes, useAlerts } from "../lib/queries";
+import { useAlertEventTypes, useAlerts, useDemoInfo } from "../lib/queries";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 
 function AlertSettings({ userId }: { userId: string }) {
@@ -39,9 +42,47 @@ function AlertSettings({ userId }: { userId: string }) {
   );
 }
 
+/** Alert email goes only to a verified address (ADR-0077); offers the link that verifies it. */
+function VerifyEmailNotice({ email }: { email: string }) {
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      await apiRequest("/auth/verify-email/request", { method: "POST" });
+      setNote(`Sent to ${email}. The link works once.`);
+    } catch (error) {
+      const message = error instanceof Error && !(error instanceof TypeError) ? error.message : null;
+      setNote(message ?? "Couldn’t send it. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <p className="mt-3 text-sm text-muted">
+      Email alerts go only to a verified address, and {email} isn’t verified yet.{" "}
+      {note ? (
+        <span role="status">{note}</span>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void send()}
+          className="font-medium text-primary hover:underline disabled:opacity-60"
+        >
+          Send a verification link
+        </button>
+      )}
+    </p>
+  );
+}
+
 /** Alert settings (Phase 7a, FR-AL-016): every rule the reader has, and a form for a new one. */
 export default function AlertsPage() {
   const { user } = useAuth();
+  const demo = useDemoInfo().data?.enabled === true;
   useDocumentTitle("Alerts");
 
   return (
@@ -49,6 +90,7 @@ export default function AlertsPage() {
       <header>
         <h1 className="text-heading font-semibold">Alerts</h1>
         <p className="mt-1 text-muted">Only events that happen after you create an alert are sent.</p>
+        {user && !user.email_verified && !demo && <VerifyEmailNotice email={user.email} />}
       </header>
       {user ? (
         <AlertSettings userId={user.id} />
