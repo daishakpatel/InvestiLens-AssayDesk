@@ -1,18 +1,26 @@
 name: E2E
 
-# Tier-2 suite (ADR-0019): the §30.3 happy path + axe accessibility scan against a running,
-# seeded stack. Manual/on-demand so the per-PR gate stays fast and never flakes on browser infra.
-# Report generation + chat need an LLM; set LLM_API_KEY (or run with the Fake LLM seed) in repo
-# secrets for a full run. Without it, the report/chat steps of the happy path will not complete.
+# Tier-2 suite (ADR-0019, ADR-0078): Playwright + axe against a running stack seeded from the
+# offline demo fixtures (scripts/demo_db.py), so every run sees the same data. Runs on every push
+# to develop and main; it is not a PR merge gate, so a slow browser never blocks one. Tests that
+# need the dev database's own rows are tagged @devdb and left out here (docs/testing.md); port
+# one onto the demo seed to bring it in.
 on:
+  push:
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -27,6 +35,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql+psycopg://assay_desk:assay_desk@localhost:5432/assay_desk
+      DEMO_DB_URL: postgresql+psycopg://assay_desk:assay_desk@localhost:5432/assay_desk_demo
       PROVIDER_MODE: mock
     steps:
       - uses: actions/checkout@v5
@@ -37,50 +46,73 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
 
-      - name: Install backend + migrate + seed
-        working-directory: backend
+      - name: Install
         run: |
-          uv sync --locked
-          uv run alembic upgrade head
-          uv run python ../scripts/seed.py
+          (cd backend && uv sync --locked)
+          (cd frontend && npm ci)
+          (cd e2e && npm ci && npx playwright install --with-deps chromium)
 
-      - name: Start API
-        working-directory: backend
-        run: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 &
+      # Builds the demo database, serves the demo build (DEMO_MODE API on :8010, preview on :5180),
+      # smoke-tests it and runs the vertical-slice spec (NFR-ME-012).
+      - name: Vertical slice
+        run: scripts/vertical_slice.sh
 
-      - name: Build + preview frontend
+      # The behavioural specs need sign-up, which the demo closes, so the same seeded database is
+      # served again by an ordinary mock-mode API.
+      - name: Start API and frontend
+        run: |
+          (cd backend && DATABASE_URL="$DEMO_DB_URL" uv run uvicorn app.main:app --port 8000 &> ../api.log &)
+          (cd frontend && npx vite preview --port 5173 --strictPort &> ../preview.log &)
+          timeout 60 bash -c 'until curl -fsS localhost:8000/api/v1/health >/dev/null; do sleep 1; done'
+          timeout 60 bash -c 'until curl -fsS localhost:5173 >/dev/null; do sleep 1; done'
+
+      - name: Behavioural specs + axe
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://localhost:5173
+        run: DATABASE_URL="$DEMO_DB_URL" npx playwright test --grep-invert "@visual|@devdb"
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            api.log
+          if-no-files-found: ignore
+
+  # Visual regression needs only the frontend: API responses are replayed from a recording. It
+  # runs in Playwright's own image, the one the committed Linux baselines were taken in, so text
+  # is drawn the same way. Keep the tag in step with @playwright/test in e2e/package-lock.json.
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and serve the frontend
         working-directory: frontend
         run: |
           npm ci
           npm run build
-          npx vite preview --host 0.0.0.0 --port 5173 &
-
-      - name: Run Playwright + axe
+          (npx vite preview --port 5180 --strictPort &> ../preview.log &)
+          timeout 60 bash -c 'until curl -fsS localhost:5180 >/dev/null; do sleep 1; done'
+      # On :5180, the origin fixtures/visual.har was recorded on (the spec checks it).
+      - name: Compare with the baselines
         working-directory: e2e
-        env:
-          E2E_BASE_URL: http://localhost:5173
         run: |
-          npm install
-          npm run install-browsers
-          npm test
-
-      # Visual regression needs only the frontend: API responses are replayed from a recording.
-      # Baselines are per operating system and the committed ones are macOS, so on this runner
-      # the first run has nothing to compare with: it writes Linux baselines and uploads them
-      # for review. Commit them and this step becomes a real comparison.
-      - name: Visual regression
-        working-directory: e2e
-        env:
-          E2E_BASE_URL: http://localhost:5173
-        run: npm run visual -- --update-snapshots=missing
-
-      - name: Upload visual results
-        if: always()
+          npm ci
+          npm run visual
+      - name: Upload diffs
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: visual-regression
-          path: |
-            e2e/tests/visual.spec.ts-snapshots/
-            e2e/test-results/
+          path: e2e/test-results/
           if-no-files-found: ignore

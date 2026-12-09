@@ -8,8 +8,8 @@
     "test": "playwright test --grep-invert @visual",
     "install-browsers": "playwright install --with-deps chromium",
     "screenshots": "playwright test tests/screenshots.spec.ts",
-    "visual": "playwright test tests/visual.spec.ts",
-    "visual:record": "VISUAL_RECORD=1 playwright test tests/visual.spec.ts --workers=1 && node fixtures/compact-har.mjs"
+    "visual": "E2E_BASE_URL=${E2E_BASE_URL:-http://localhost:5180} playwright test tests/visual.spec.ts",
+    "visual:record": "E2E_BASE_URL=${E2E_BASE_URL:-http://localhost:5180} VISUAL_RECORD=1 playwright test tests/visual.spec.ts --workers=1 && node fixtures/compact-har.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",

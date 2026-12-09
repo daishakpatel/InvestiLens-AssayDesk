@@ -3,6 +3,11 @@ import type { Page } from "@playwright/test";
 
 export const TICKER = process.env.E2E_TICKER ?? "NVDA";
 
+/** Marks a test that needs the dev database's own rows (AMD, INTC, MSFT, NVDA's filing ids,
+ *  governance and guidance data), which the demo seed CI builds does not hold. CI runs
+ *  `--grep-invert @devdb`; port such a test onto the demo seed to bring it into CI. */
+export const DEVDB = { tag: "@devdb" };
+
 /** Create a throwaway account through the UI and land signed in. AI features need a user
  *  (ADR-0006), and going through the form also exercises the sign-in page. */
 export async function signUp(page: Page): Promise<string> {

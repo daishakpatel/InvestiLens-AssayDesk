@@ -72,8 +72,11 @@ test("the five-minute path runs on the demo with no console errors", async ({ pa
   await expect(flags.getByText("Scanned through", { exact: false })).toBeVisible();
   await frame(page, "red-flags");
   const tabs = page.getByRole("navigation", { name: "Company sections" });
-  await tabs.getByRole("link", { name: "Earnings quality" }).click();
-  await expect(page.getByRole("region", { name: "Cash vs earnings" })).toBeVisible();
+  // Earnings quality is a section of the Earnings tab now (its old tab redirects there).
+  await tabs.getByRole("link", { name: "Earnings", exact: true }).click();
+  const cash = page.getByRole("region", { name: "Cash vs earnings" });
+  await cash.scrollIntoViewIfNeeded();
+  await expect(cash).toBeVisible();
   await frame(page, "earnings-quality");
 
   // --- 2. a cited answer, and its source ------------------------------------------------

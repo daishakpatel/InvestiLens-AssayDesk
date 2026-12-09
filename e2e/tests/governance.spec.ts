@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { TICKER } from "./helpers";
+import { DEVDB, TICKER } from "./helpers";
 
 // Phase 7g (Instructions/32_phase7g_governance_def14a.md): the Governance tab shows the board
 // snapshot under the AI marker (each answer opens its quote), the CEO pay table marked as
@@ -19,7 +19,7 @@ const filing = {
   accession_number: "0001045810-26-000036",
 };
 
-test("populated: board facts, CEO pay, pay ratio and pay versus performance", async ({ page }) => {
+test("populated: board facts, CEO pay, pay ratio and pay versus performance", DEVDB, async ({ page }) => {
   await page.goto(tab);
   await expect(page.getByText(/From the proxy statement covering fiscal \d{4}, filed/)).toBeVisible();
   const board = page.getByRole("region", { name: "Board" });

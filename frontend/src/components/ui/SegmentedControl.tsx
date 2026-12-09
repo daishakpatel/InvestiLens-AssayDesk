@@ -26,7 +26,9 @@ export function SegmentedControl<T extends string>({
       onValueChange={(next) => {
         if (next) onValueChange(next as T); // ignore the "deselect" Radix emits on re-click
       }}
-      className="inline-flex items-center gap-0.5 rounded-control bg-surface-2 p-0.5"
+      // Wraps rather than widening the page; on touch, wrapped rows sit 40 px apart so each item's
+      // enlarged target (index.css) stays its own.
+      className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-control bg-surface-2 p-0.5 pointer-coarse:gap-y-3"
     >
       {options.map((option) =>
         option.disabled && option.hint ? (

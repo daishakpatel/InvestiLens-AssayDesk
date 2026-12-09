@@ -232,8 +232,23 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       Remaining owner steps: create the Render Blueprint, then set the `RENDER_DEPLOY_HOOK_URL`
       secret and the `DEMO_API_URL` variable (docs/deploy-demo.md). The DoD's "deliberately
       broken branch in the PR description" needs a PR. `[code]`
-- [ ] **E2E is manual-only** (`e2e.yml` is `workflow_dispatch`); Linux visual baselines are not
-      committed; behavioural specs assume the dev DB, not the CI seed. `[code]` / `[notes]`
+- [x] **E2E is manual-only**: fixed 2026-12-09 (ADR-0078). `e2e.yml` runs on every push to
+      `develop`/`main` against the demo seed: the vertical slice, 77 behavioural tests + axe, and
+      36 screenshots against Linux baselines taken in the Playwright image. Fixed on the way:
+      Financials overflowed 4 px at 360 px (valuation range labels), Filings 68 px (the
+      filing-type control did not wrap); the tab spec still expected five tabs, the vertical
+      slice clicked the removed Earnings quality tab, and the visual recording and baselines were
+      two months stale. `[code]`
+- [ ] **Demo's recorded model answers are stale** (found 2026-12-09): they are keyed by the exact
+      prompt (ADR-0050), and chat/guidance prompts changed in November, so the demo's cited
+      question now abstains and NVIDIA shows no guidance. The vertical slice (and so `e2e.yml`)
+      fails at step 2 until `make record-demo` is run (~4 live calls, a few cents). `[code]`
+- [ ] **22 E2E tests tagged `@devdb`** (ADR-0078) need the dev DB and are not in CI: governance
+      and guidance "populated", company "no prices" (AMD), footnotes, reading (citation panel,
+      research document, filing diff, 8-K outline, axe ×2, phone filings), tools (compare ×3,
+      portfolio, keyboard path, axe ×2), screenshots ×4. Port each onto the demo seed and drop the
+      tag. Ten of them also fail on the dev DB: `e2e/fixtures/research-nvda.json` cites filing
+      passages (`15_1A_100`, …) a re-parse removed, and compare expects no P/E row. `[code]`
 
 ### Before any public deploy
 

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import report from "../fixtures/research-nvda.json" with { type: "json" };
-import { settled } from "./helpers";
+import { DEVDB, settled } from "./helpers";
 
 // UI plan Step 4: the reading surfaces (Research, Filings, News) and the two things that open
 // beside them, the evidence behind a citation and the assistant. Needs the dev stack running
@@ -39,7 +39,7 @@ async function signUpFromAssistant(page: Page) {
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a citation opens beside the text, swaps in place, and returns focus (CIT-006)", async ({ page }) => {
+  test("a citation opens beside the text, swaps in place, and returns focus (CIT-006)", DEVDB, async ({ page }) => {
     await openResearch(page);
     const summary = page.locator("#summary");
     const business = page.locator("#business");
@@ -85,7 +85,7 @@ test.describe("desktop", () => {
     await expect(panel(page).getByRole("region", { name: "How this was calculated" })).toBeVisible();
   });
 
-  test("research is one document: one AI mark, working contents, every claim cited (FR-010, FR-020)", async ({
+  test("research is one document: one AI mark, working contents, every claim cited (FR-010, FR-020)", DEVDB, async ({
     page,
   }) => {
     await openResearch(page);
@@ -177,7 +177,7 @@ test.describe("desktop", () => {
     await expect(page.getByText(/could not be read/i)).toBeVisible({ timeout: 20_000 });
   });
 
-  test("filing changes: a plain summary, an inline word diff, both filings one click away (§37.4)", async ({
+  test("filing changes: a plain summary, an inline word diff, both filings one click away (§37.4)", DEVDB, async ({
     page,
   }) => {
     await page.goto(`${company}/filings?filing=${LATEST_PARSED_10K}`);
@@ -220,7 +220,7 @@ test.describe("desktop", () => {
     await expect(page.getByRole("list", { name: "Filing sections" }).getByRole("listitem").first()).toBeVisible();
   });
 
-  test("filings: nothing to compare is said plainly, and an 8-K has only an outline (§37.4)", async ({ page }) => {
+  test("filings: nothing to compare is said plainly, and an 8-K has only an outline (§37.4)", DEVDB, async ({ page }) => {
     // Risk factors unreadable (422): said as it is, with the wider comparison offered.
     await page.route(/\/filings\/15\/diff\?.*kind=risk_factor/, (route) =>
       route.fulfill({ status: 422, json: { title: "one of the filings has no parsed sections", status: 422 } }),
@@ -231,7 +231,7 @@ test.describe("desktop", () => {
     await expect(page.getByTestId("diff-summary")).toContainText("passage");
 
     // The oldest 10-K has no earlier one (404).
-    await page.getByRole("radio", { name: "10-K" }).click();
+    await page.getByRole("radio", { name: "10-K", exact: true }).click();
     await page.getByRole("navigation", { name: "Filings" }).getByRole("link").last().click();
     await expect(page.getByText(/There is no earlier 10-K on file/)).toBeVisible();
 
@@ -417,7 +417,7 @@ test.describe("desktop", () => {
   });
 
   for (const theme of ["dark", "light"] as const) {
-    test(`no serious accessibility violations, ${theme} (UI-003)`, async ({ page }) => {
+    test(`no serious accessibility violations, ${theme} (UI-003)`, DEVDB, async ({ page }) => {
       await page.addInitScript((t) => {
         if (t === "light") localStorage.setItem("il-theme", "light");
       }, theme);
@@ -453,14 +453,14 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test("filings: the list is the page, a filing opens as its own view (UI-006)", async ({ page }) => {
+  test("filings: the list is the page, a filing opens as its own view (UI-006)", DEVDB, async ({ page }) => {
     await page.goto(`${company}/filings`);
     const list = page.getByRole("navigation", { name: "Filings" });
     await expect(list).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(0);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
 
-    await list.getByRole("radio", { name: "10-K" }).click();
+    await list.getByRole("radio", { name: "10-K", exact: true }).click();
     await list.getByRole("link", { name: /Filed Feb 25, 2026/ }).click();
     await expect(page).toHaveURL(/filing=15/);
     await expect(list).toHaveCount(0);

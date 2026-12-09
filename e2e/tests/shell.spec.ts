@@ -88,10 +88,21 @@ test("home shows the Assay Desk brand and the evidence promise (§9.1, FR-001, A
 });
 
 test.describe("company frame", () => {
-  test("has five tabs and every pre-rebuild URL still lands somewhere", async ({ page }) => {
+  test("has its section tabs and every pre-rebuild URL still lands somewhere", async ({ page }) => {
     await page.goto(company);
     const tabs = page.getByRole("navigation", { name: "Company sections" }).getByRole("link");
-    await expect(tabs).toHaveText(["Overview", "Financials", "Research", "Filings", "News"]);
+    // The UI plan's five, plus Earnings (7j), Thesis (7k), Footnotes (7f) and Governance (7g).
+    await expect(tabs).toHaveText([
+      /^Overview/, // may carry a count badge (open red flags)
+      "Financials",
+      "News",
+      "Earnings",
+      "Research",
+      "Thesis",
+      "Footnotes",
+      "Governance",
+      "Filings",
+    ]);
 
     const redirects: [from: string, to: RegExp][] = [
       ["overview", new RegExp(`${company}$`)],

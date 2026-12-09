@@ -7,13 +7,13 @@
     "total": 1133
   },
   "endpoints": 96,
-  "adrs": 77,
+  "adrs": 78,
   "seed_companies": 3,
   "loc": {
     "backend_app": 33032,
     "backend_tests": 17850,
-    "frontend_src": 26686,
-    "e2e": 2741,
+    "frontend_src": 26689,
+    "e2e": 2770,
     "scripts": 2958
   }
 }

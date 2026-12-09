@@ -8,12 +8,13 @@ strategy) and §8 (NFR latency targets); decisions in [ADR-0019](decisions/0019-
 | Tier | Suites | Where | Gate? |
 |------|--------|-------|-------|
 | **1 — per-PR** | ruff + mypy --strict, backend pytest (unit + integration + migration) under coverage, frontend eslint + tsc + Vitest, frontend build | `make check` locally; `ci.yml` on every push/PR | **Yes** (merge gate) |
-| **2 — on-demand** | Playwright E2E happy path + axe accessibility | `e2e/`; `e2e.yml` (`workflow_dispatch`) | No |
+| **2 — on push** | Playwright E2E + axe on the demo seed, the vertical slice, visual regression | `e2e/`; `e2e.yml` on every push to `develop`/`main` (ADR-0078) | No |
 | **3 — on-demand** | Locust load test vs NFR latency targets | `load/`; run against a deployed stack | No |
 
-Tier 1 is fully offline and reproducible (`PROVIDER_MODE=mock`, no network, DR-004). Tiers 2–3
-need a running, seeded stack (and, for a full E2E, an LLM key or the Fake-LLM seed), so they are
-not on the per-PR path — see ADR-0019 for why.
+Tier 1 is fully offline and reproducible (`PROVIDER_MODE=mock`, no network, DR-004). Tier 2
+needs a running stack, so it runs after a push rather than gating a PR (ADR-0019, ADR-0078); it
+seeds that stack from the offline demo fixtures, so it needs no key. Tier 3 needs a deployed
+stack.
 
 ## Backend suites (`backend/tests/`)
 
@@ -173,8 +174,25 @@ citation → open source**, plus an axe scan asserting no serious/critical WCAG 
 cd e2e && npm install && npm run install-browsers && npm test
 ```
 
-Or run `e2e.yml` via "Run workflow". A full run needs a completed report + chat, which require an
-LLM key (ADR-0006/ADR-0009) or the Fake-LLM seed.
+`e2e.yml` runs on every push to `develop` and `main` (ADR-0078), against the demo database
+(`scripts/demo_db.py`: NVDA, AAPL and JPM from offline fixtures, mock providers). It runs
+`scripts/vertical_slice.sh`, then the behavioural specs with `--grep-invert "@visual|@devdb"`
+against an ordinary mock-mode API on the same database (the demo closes sign-up), and the visual
+spec in Playwright's own image. To run the CI selection locally:
+
+```
+cd backend && uv run python ../scripts/demo_db.py
+DATABASE_URL=<…>/assay_desk_demo PROVIDER_MODE=mock uv run uvicorn app.main:app --port 8000
+cd frontend && npm run build && npx vite preview --port 5173
+cd e2e && DATABASE_URL=<…>/assay_desk_demo npx playwright test --grep-invert "@visual|@devdb"
+```
+
+**`@devdb`** marks a test that needs the dev database's own rows: AMD and Intel, NVIDIA's filing
+ids and passages (the research fixture cites them), governance and guidance data. CI leaves these
+22 out; run them against the dev stack with `npx playwright test --grep @devdb`. Port one onto the
+demo seed (its data and ids are fixed) and drop the tag to bring it into CI. Several already fail
+on the dev database too, because its filings were re-parsed after the fixture was written; see
+`Instructions/TODO.md`.
 
 The suite has five behavioural specs, a visual regression spec, and the capture script:
 
@@ -185,7 +203,7 @@ The suite has five behavioural specs, a visual regression spec, and the capture 
 | `tests/company.spec.ts` | The company page (UI plan Step 3): the price hero (range changes without refetching; scrubbing by mouse, touch, and arrow keys with no layout shift), key figures, the no-price and not-applicable cases, chart table views and CSV downloads, theme-following charts, Financials controls, statement lineage tooltips, and 360 px fit. | Seed companies, plus one company with no price history (AMD in the dev database). |
 | `tests/reading.spec.ts` | The reading surfaces (UI plan Step 4): the citation panel (opens beside the text, swaps, returns focus, closes when the reader moves on), the research document (one AI mark, contents, every claim cited, risks filter, old Risks/Management links), the filing comparison (summary sentence, inline word diff, both filings' passages, the 404 and 422 cases), the news feed (day groups, clustered stories, filters), unsafe URLs in API data never becoming links, the assistant panel (docks at 1440 px, survives tab changes, cites, declines, one panel only, keyboard), phone layouts at 360 px, and an axe scan of all of it in both themes. | The dev database's NVDA filings (ids in the spec). The research report is mocked from `e2e/fixtures/research-nvda.json`, whose source ids are real and resolve against the API; dev databases only hold FakeLLM placeholder reports. Creates one throwaway user. |
 | `tests/tools.spec.ts` | The tools and personal features (UI plan Step 5): Compare (the strongest figure per row, N/A with its reason, a shareable and defensively parsed URL, adding a company through the search palette, the chart with its table and CSV, the sign-in-gated AI explanation that is never shown uncited), Portfolio (weights recompute with no network request, the Normalize action, missing-data sentences, cited risk themes), the watchlist, alerts and notification bell, the happy path by keyboard alone, reduced motion, 40 px touch targets on every main screen, 360 px fit, and an axe scan of Home, Overview, Financials, Compare, Portfolio and their popovers in both themes. | Seed companies NVDA, AMD, INTC, AAPL and JPM. Creates throwaway users. The notification itself is stood in for with a mocked response, since alerts are dispatched by a batch job. |
-| `tests/visual.spec.ts` | Visual regression: nine key screens, dark and light, at 1440 px and 390 px, compared with committed baselines (`toHaveScreenshot`, 1% tolerance). Run with `npm run visual`; it is tagged `@visual` and left out of `npm test`. | Only the frontend. API responses are replayed from `fixtures/visual.har` and the clock is fixed, so it does not depend on the database or the date. Baselines are per operating system; the committed ones are macOS. Re-record responses with `npm run visual:record` (dev stack running); accept an intended change with `npm run visual -- --update-snapshots`. |
+| `tests/visual.spec.ts` | Visual regression: nine key screens, dark and light, at 1440 px and 390 px, compared with committed baselines (`toHaveScreenshot`, 1% tolerance). Run with `npm run visual`; it is tagged `@visual` and left out of `npm test`. | Only the frontend, as a production preview on **:5180** (`npm run build && npx vite preview --port 5180`): a replay matches whole URLs, so it runs on the origin `fixtures/visual.har` was recorded on, and the spec fails at once elsewhere. The clock is fixed, so nothing depends on the database or the date. Baselines are macOS and Linux; the Linux ones are taken in `mcr.microsoft.com/playwright:v1.64.0-noble` (`--platform linux/amd64`), the image CI runs them in. Re-record with `npm run visual:record` against that preview proxied to the dev API (`VITE_DEV_PROXY_TARGET=http://localhost:8000`), not the dev server, whose double requests cancel some responses; accept an intended change with `npm run visual -- --update-snapshots`. |
 | `tests/screenshots.spec.ts` | Not assertions: writes full-page captures of every key screen, dark and light, at 1440 px and 390 px, to `e2e/screenshots/` for visual review. Run with `npm run screenshots`. | Seed companies and the dev server (`/_ui` exists only there). NVDA's research report is the same fixture. The last few captures are taken signed in, with a throwaway account. |
 
 Run one spec with `npx playwright test tests/shell.spec.ts`.

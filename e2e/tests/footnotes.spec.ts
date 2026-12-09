@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { TICKER } from "./helpers";
+import { DEVDB, TICKER } from "./helpers";
 
 // Phase 7f (Instructions/31_phase7f_footnote_extraction.md): the Footnotes tab lists note
 // categories, shows XBRL figures (the debt ladder as a chart), AI bullets under an AI marker that
@@ -11,7 +11,7 @@ import { TICKER } from "./helpers";
 
 const tab = `/company/${TICKER}/footnotes`;
 
-test("figures, AI bullets and the note comparison", async ({ page }) => {
+test("figures, AI bullets and the note comparison", DEVDB, async ({ page }) => {
   await page.goto(tab);
   const categories = page.getByRole("navigation", { name: "Note categories" });
   await expect(categories.getByRole("button", { name: "Debt" })).toHaveAttribute("aria-current", "true");

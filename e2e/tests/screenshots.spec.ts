@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import report from "../fixtures/research-nvda.json" with { type: "json" };
-import { settled, signUp } from "./helpers";
+import { DEVDB, settled, signUp } from "./helpers";
 
 // Review captures for the UI rebuild (Instructions/UI_plan): every key screen, dark and light,
 // desktop and phone width. Not an assertion suite — it writes PNGs to e2e/screenshots/ for a human
@@ -235,7 +235,7 @@ const NOTIFICATIONS = [
 
 for (const theme of ["dark", "light"] as const) {
   for (const width of [1440, 390]) {
-    test(`screenshots ${theme} ${width}`, async ({ browser }) => {
+    test(`screenshots ${theme} ${width}`, DEVDB, async ({ browser }) => {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
         // Opposite of the theme under test: proves the app ignores the OS preference.

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import report from "../fixtures/research-nvda.json" with { type: "json" };
-import { settled, signUp, withoutPrices } from "./helpers";
+import { DEVDB, settled, signUp, withoutPrices } from "./helpers";
 
 // UI plan Step 5: the tools (Compare, Portfolio), the personal features (watchlist, alerts,
 // notifications), and the cross-cutting promises (keyboard-only use, reduced motion, axe).
@@ -24,7 +24,7 @@ async function tabUntil(page: Page, target: Locator, key: "Tab" | "Shift+Tab" = 
 test.describe("compare (§37.1)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("one table, the strongest figure emphasised, and a chart for the chosen metric", async ({ page }) => {
+  test("one table, the strongest figure emphasised, and a chart for the chosen metric", DEVDB, async ({ page }) => {
     await page.goto("/compare");
     await expect(page.getByRole("list", { name: "Companies compared" }).getByRole("link")).toHaveText([
       "NVDA",
@@ -53,7 +53,7 @@ test.describe("compare (§37.1)", () => {
     expect((await download).suggestedFilename()).toBe("compare_net_margin.csv");
   });
 
-  test("the selection lives in the URL, and what the URL says is checked", async ({ page }) => {
+  test("the selection lives in the URL, and what the URL says is checked", DEVDB, async ({ page }) => {
     await page.goto("/compare?tickers=nvda,%3Cscript%3E,JPM,nvda&metric=roe");
     const chips = page.getByRole("list", { name: "Companies compared" }).getByRole("link");
     await expect(chips).toHaveText(["NVDA", "JPM"]);
@@ -79,7 +79,7 @@ test.describe("compare (§37.1)", () => {
     await expect(page.getByText("Add at least two companies to compare them.")).toBeVisible();
   });
 
-  test("the AI explanation is asked for, marked as AI, and gated on sign-in (FR-010, ADR-0006)", async ({
+  test("the AI explanation is asked for, marked as AI, and gated on sign-in (FR-010, ADR-0006)", DEVDB, async ({
     page,
   }) => {
     await page.goto("/compare");
@@ -106,7 +106,7 @@ test.describe("compare (§37.1)", () => {
 test.describe("portfolio (§37.2)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("weights recompute the results with no request; a new company asks the server once", async ({
+  test("weights recompute the results with no request; a new company asks the server once", DEVDB, async ({
     page,
   }) => {
     await withoutPrices(page, "AMD");
@@ -377,7 +377,7 @@ test.describe("watchlist, alerts and notifications (§26.2, FR-007)", () => {
 test.describe("across the app (UI-003)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the happy path by keyboard alone: search, company, research, a citation, the assistant", async ({
+  test("the happy path by keyboard alone: search, company, research, a citation, the assistant", DEVDB, async ({
     page,
   }) => {
     await signUp(page); // typed into a form; everything after this uses keys only
@@ -437,7 +437,7 @@ test.describe("across the app (UI-003)", () => {
   });
 
   for (const theme of ["dark", "light"] as const) {
-    test(`no serious accessibility violations on Home, the company page and the tools, ${theme}`, async ({
+    test(`no serious accessibility violations on Home, the company page and the tools, ${theme}`, DEVDB, async ({
       page,
     }) => {
       await page.addInitScript((t) => {

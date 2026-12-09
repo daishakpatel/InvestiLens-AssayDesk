@@ -8,7 +8,8 @@ export function RangeBar({ band }: { band: ValuationBand }) {
   if (!g) return null;
   const today = bandValue(band.value, band.unit);
   const median = band.peers.median ? bandValue(band.peers.median, band.unit) : null;
-  const clamp = (pct: number) => Math.min(96, Math.max(4, pct));
+  // A label slides from left- to right-aligned along the bar, so it never spills past either end.
+  const label = (pct: number) => ({ left: `${pct}%`, transform: `translateX(-${pct}%)` });
   return (
     <div
       role="img"
@@ -16,8 +17,8 @@ export function RangeBar({ band }: { band: ValuationBand }) {
       className="relative h-14 select-none"
     >
       <span
-        className="tnum absolute top-0 -translate-x-1/2 whitespace-nowrap text-caption font-medium text-text"
-        style={{ left: `${clamp(g.today)}%` }}
+        className="tnum absolute top-0 whitespace-nowrap text-caption font-medium text-text"
+        style={label(g.today)}
       >
         Today {today}
       </span>
@@ -39,8 +40,8 @@ export function RangeBar({ band }: { band: ValuationBand }) {
             style={{ left: `${g.peerMedian}%` }}
           />
           <span
-            className="tnum absolute top-9 -translate-x-1/2 whitespace-nowrap text-caption text-muted"
-            style={{ left: `${clamp(g.peerMedian)}%` }}
+            className="tnum absolute top-9 whitespace-nowrap text-caption text-muted"
+            style={label(g.peerMedian)}
           >
             Peer median {median}
           </span>

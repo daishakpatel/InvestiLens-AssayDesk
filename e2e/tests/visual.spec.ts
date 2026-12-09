@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -12,13 +14,17 @@ import { settled } from "./helpers";
 // not depend on what is in the database or on today's date.
 //
 // - A screen changed on purpose: `npm run visual -- --update-snapshots`, then look at the diff.
-// - The API's responses changed shape: `npm run visual:record` against the dev stack, then
-//   update the snapshots.
-// Baselines are per operating system (text is drawn differently on each); those committed are
-// macOS. On another system the first run writes its own.
+// - The API's responses changed shape: `npm run visual:record` against a production preview on
+//   :5180 proxied to the dev API (`npm run build`, then `VITE_DEV_PROXY_TARGET=http://localhost:8000
+//   npx vite preview --port 5180`), then update the snapshots. Not the dev server: its
+//   StrictMode double requests cancel some responses before they are recorded.
+// A replay matches whole URLs, origin included, so it must run on the origin it was recorded on
+// (checked below). Baselines are per operating system (text is drawn differently on each): macOS,
+// and Linux taken in the Playwright image CI uses (ADR-0078).
 const HAR = "fixtures/visual.har";
 const NOW = new Date("2026-10-11T12:00:00Z");
 const RECORDING = process.env.VISUAL_RECORD === "1";
+const HAR_ORIGIN = new URL(JSON.parse(readFileSync(HAR, "utf8")).log.entries[0].request.url).origin;
 
 const SCREENS: { name: string; path: string }[] = [
   { name: "home", path: "/" },
@@ -59,6 +65,12 @@ async function open(page: Page, path: string) {
 // Tagged so that `npm test` (behaviour) leaves these out; `npm run visual` runs them.
 test.describe("visual regression @visual", () => {
   test.skip(RECORDING, "recording the API responses, not comparing");
+  test.beforeEach(({ baseURL }) => {
+    // Elsewhere every request would be refused and each screen would show its error state.
+    expect(new URL(baseURL!).origin, "E2E_BASE_URL must be the origin visual.har was recorded on").toBe(
+      HAR_ORIGIN,
+    );
+  });
   for (const theme of ["dark", "light"] as const) {
     for (const width of [1440, 390]) {
       for (const screen of SCREENS) {
