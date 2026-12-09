@@ -193,8 +193,11 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       parse step now reads the notice's own "For Period Ended" line (`notice_period`), else keeps
       EDGAR's date only if it precedes the filing, else none. NVIDIA's notice re-parsed and its
       red flag re-detected: "Form 10-Q for the period ended 2026-10-25". `[code]`
-- [ ] Prices refresh only at API start, and the check is "older than 12 hours", not "has the
-      market closed since". Fine for local use; a hosted deploy uses the `price-eod` schedule. `[code]`
+- [x] Prices refresh only at API start, and the check was "older than 12 hours": fixed
+      2026-12-06. A company is stale once a weekday close (18:00 New York, after the bell with
+      time for the end-of-day bar) has passed since its last refresh (`last_close`). Market
+      holidays count as trading days, so a start after one refetches and finds nothing new.
+      A hosted deploy still uses the `price-eod` schedule. `[code]`
 
 ### Accounts and user features (§26.2, §36 #24)
 

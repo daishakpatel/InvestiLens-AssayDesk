@@ -11,8 +11,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,7 +33,21 @@ from app.utils.logging import get_logger, log_event
 
 logger = get_logger(__name__)
 PRICE_SOURCE = "price"
-STALE_AFTER = timedelta(hours=12)  # end-of-day data: older than this may have missed a close
+# A close counts from 18:00 New York: after the 16:00 bell, with time for the end-of-day bar.
+EOD_READY = time(18, 0)
+_NEW_YORK = ZoneInfo("America/New_York")
+
+
+def last_close(now: datetime) -> datetime:
+    """The latest weekday `EOD_READY` in New York at or before `now`.
+
+    shortcut: market holidays count as trading days, so a start after one refetches and finds no
+    new bar (harmless, one call per company); use an exchange calendar if that ever costs."""
+    local = now.astimezone(_NEW_YORK)
+    day = local.date() if local.time() >= EOD_READY else local.date() - timedelta(days=1)
+    while day.weekday() >= 5:  # Saturday, Sunday
+        day -= timedelta(days=1)
+    return datetime.combine(day, EOD_READY, _NEW_YORK)
 
 
 @dataclass
@@ -185,12 +200,13 @@ def ingest_prices_for_tickers(
 
 
 def stale_price_tickers(session: Session, *, now: datetime) -> list[str]:
-    """Active companies whose prices were not refreshed successfully within `STALE_AFTER`."""
+    """Active companies whose prices were not refreshed successfully since the last close."""
     stale: list[str] = []
+    close = last_close(now)
     for company in company_repo.list_active(session):
         row = get_freshness(session, company_id=company.id, source=PRICE_SOURCE)
         refreshed = row.last_success_at if row else None
-        if refreshed is None or now - refreshed > STALE_AFTER:
+        if refreshed is None or refreshed < close:
             stale.append(company.ticker)
     return stale
 

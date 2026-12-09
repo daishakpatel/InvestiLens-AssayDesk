@@ -15,7 +15,7 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.ingestion.prices import ingest_prices
-from app.ingestion.prices.pipeline import stale_price_tickers
+from app.ingestion.prices.pipeline import last_close, stale_price_tickers
 from app.ingestion.sec import ingest_company
 from app.models import Company, CorporateAction, DataFreshness, PriceHistory
 from app.providers.prices.base import PriceBar, PriceSource
@@ -143,12 +143,14 @@ def test_an_empty_fetch_keeps_what_is_already_stored(session: Session, nvda: Com
 
 def test_start_up_catch_up_picks_only_companies_gone_stale(session: Session, nvda: Company) -> None:
     # §28.3, NFR-006: on a machine that was off when the schedule ran, prices are caught up at
-    # start. A company refreshed in the last 12 hours is left alone, so a restart costs nothing.
+    # start. A company refreshed since the last market close is left alone, so a restart costs
+    # nothing; once another close has passed it is stale again.
     now = datetime.now(UTC)
     assert "NVDA" in stale_price_tickers(session, now=now)  # never ingested
     ingest_prices(session, nvda, source=MockPriceSource())
-    assert "NVDA" not in stale_price_tickers(session, now=now + timedelta(hours=1))
-    assert "NVDA" in stale_price_tickers(session, now=now + timedelta(hours=13))
+    assert "NVDA" not in stale_price_tickers(session, now=now)
+    next_close = last_close(now + timedelta(days=7))  # a close after the refresh, whatever today
+    assert "NVDA" in stale_price_tickers(session, now=next_close)
 
 
 def test_reingest_is_idempotent(session: Session, nvda: Company) -> None:

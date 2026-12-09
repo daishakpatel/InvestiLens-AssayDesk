@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
 import app.finance.metrics as m
 from app.finance.shares import total_shares_outstanding
-from app.ingestion.prices.pipeline import _corporate_actions
+from app.ingestion.prices.pipeline import _corporate_actions, last_close
 from app.providers.prices.base import PriceBar
 from app.providers.prices.live import TiingoPriceSource
 from app.utils.http import HardenedHttpClient
@@ -141,3 +142,16 @@ def test_price_provider_switch_is_independent_of_provider_mode(  # DR-004, SEC-0
     finally:
         monkeypatch.undo()
         get_settings.cache_clear()
+
+
+def test_last_close_is_the_latest_weekday_evening_in_new_york() -> None:
+    """§28.3: prices are stale once a market close has passed since their last refresh."""
+    ny = ZoneInfo("America/New_York")
+    friday = datetime(2026, 12, 4, 18, tzinfo=ny)
+    monday = datetime(2026, 12, 7, 18, tzinfo=ny)
+    assert last_close(datetime(2026, 12, 5, 12, tzinfo=ny)) == friday  # Saturday
+    assert last_close(datetime(2026, 12, 7, 17, 59, tzinfo=ny)) == friday  # Monday, before
+    assert last_close(monday) == monday
+    assert last_close(datetime(2026, 12, 8, 9, tzinfo=ny)) == monday  # Tuesday morning
+    # A UTC clock reads the same instant: Monday 23:30 UTC is 18:30 in New York (EST).
+    assert last_close(datetime(2026, 12, 7, 23, 30, tzinfo=UTC)) == monday
