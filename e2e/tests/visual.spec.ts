@@ -34,7 +34,7 @@ const SCREENS: { name: string; path: string }[] = [
   { name: "company-filings", path: "/company/NVDA/filings?filing=15" },
   { name: "company-news", path: "/company/NVDA/news" },
   { name: "company-assistant", path: "/company/NVDA/chat" },
-  { name: "compare", path: "/compare" },
+  { name: "compare", path: "/compare?tickers=NVDA,AMD,INTC" }, // the tickers visual.har holds
   { name: "portfolio", path: "/portfolio" },
 ];
 

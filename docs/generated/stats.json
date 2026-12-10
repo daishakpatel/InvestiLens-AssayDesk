@@ -12,8 +12,8 @@
   "loc": {
     "backend_app": 33032,
     "backend_tests": 17850,
-    "frontend_src": 26689,
-    "e2e": 2770,
+    "frontend_src": 26691,
+    "e2e": 2790,
     "scripts": 2958
   }
 }

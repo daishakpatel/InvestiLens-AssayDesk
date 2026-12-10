@@ -28,8 +28,8 @@ by the spec).
 
 ## Consequences
 
-Every push now checks 77 behavioural tests, the five-minute path and 36 screenshots on data
-that cannot drift, so breakage shows up the day it lands. The 22 `@devdb` tests remain manual
+Every push now checks 86 behavioural tests, the five-minute path and 36 screenshots on data
+that cannot drift, so breakage shows up the day it lands. The 13 `@devdb` tests remain manual
 until each is ported onto the demo seed. That is the way to shrink the tag, and the TODO lists
 them. The demo's recorded model answers are keyed by the exact prompt (ADR-0050), so a prompt
 or retrieval change silently turns them into abstentions. The vertical slice now catches that,

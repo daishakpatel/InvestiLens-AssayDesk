@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { DEVDB, TICKER, withoutPrices } from "./helpers";
+import { TICKER, withoutPrices } from "./helpers";
 
 // UI plan Step 3 (Instructions/UI_plan/03_company_overview_and_data.md): the price hero, key
-// figures, Overview, and Financials. Needs the dev stack with the seed companies; AMD is served
-// without prices for the no-price case (`withoutPrices`).
+// figures, Overview, and Financials. Runs on the demo seed; AAPL is served without prices for
+// the no-price case (`withoutPrices`).
 // Spec refs: §9.4, §10.2-§10.8, §12 (DR-040 to DR-042), FR-011, FR-013, UI-003, UI-006.
 
 const company = `/company/${TICKER}`;
-const NO_PRICES = "AMD";
+const NO_PRICES = "AAPL";
 const BANK = "JPM"; // gross margin is not applicable to its sector (DR-042)
 
 const hero = (page: Page) => page.getByTestId("hero-price");
@@ -127,7 +127,7 @@ test.describe("price hero (§9.4, FR-011)", () => {
 });
 
 test.describe("overview", () => {
-  test("a company with no prices gets a clean page: no empty chart, no dashes", DEVDB, async ({ page }) => {
+  test("a company with no prices gets a clean page: no empty chart, no dashes", async ({ page }) => {
     await withoutPrices(page, NO_PRICES);
     await loaded(page, `/company/${NO_PRICES}`);
     await expect(page.getByText(`No price data is available for ${NO_PRICES} yet.`)).toBeVisible();

@@ -6,11 +6,11 @@ import report from "../fixtures/research-nvda.json" with { type: "json" };
 import { DEVDB, settled } from "./helpers";
 
 // UI plan Step 4: the reading surfaces (Research, Filings, News) and the two things that open
-// beside them, the evidence behind a citation and the assistant. Needs the dev stack running
-// against the seeded NVDA data (see docs/testing.md); the filing ids below are that data's.
+// beside them, the evidence behind a citation and the assistant. Runs on the demo seed, as CI does
+// (see docs/testing.md); tests tagged DEVDB need the dev database, whose filing ids these are.
 //
-// The research report is a fixture: dev databases hold FakeLLM placeholder reports, too sparse to
-// exercise the layout. Its source ids are real, so every citation in it resolves against the API.
+// The research report is a fixture: databases hold FakeLLM placeholder reports, too sparse to
+// exercise the layout. Its source ids are the demo seed's, so every citation in it resolves there.
 const company = "/company/NVDA";
 const LATEST_PARSED_10K = "15"; // 10-K filed Feb 25, 2026; compared with the one filed Feb 26, 2025
 
@@ -39,7 +39,7 @@ async function signUpFromAssistant(page: Page) {
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a citation opens beside the text, swaps in place, and returns focus (CIT-006)", DEVDB, async ({ page }) => {
+  test("a citation opens beside the text, swaps in place, and returns focus (CIT-006)", async ({ page }) => {
     await openResearch(page);
     const summary = page.locator("#summary");
     const business = page.locator("#business");
@@ -85,7 +85,7 @@ test.describe("desktop", () => {
     await expect(panel(page).getByRole("region", { name: "How this was calculated" })).toBeVisible();
   });
 
-  test("research is one document: one AI mark, working contents, every claim cited (FR-010, FR-020)", DEVDB, async ({
+  test("research is one document: one AI mark, working contents, every claim cited (FR-010, FR-020)", async ({
     page,
   }) => {
     await openResearch(page);
@@ -440,7 +440,7 @@ test.describe("desktop", () => {
       await scan("filings, changes");
 
       await page.goto(`${company}/news`);
-      await expect(page.getByRole("heading", { name: "News" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "News", exact: true })).toBeVisible();
       await scan("news");
 
       await page.getByRole("button", { name: "Ask" }).click();
@@ -489,7 +489,7 @@ test.describe("phone", () => {
     await expect(page.getByRole("heading", { name: "Risks", level: 3 })).toBeInViewport();
 
     await page.goto(`${company}/news`);
-    await expect(page.getByRole("heading", { name: "News" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "News", exact: true })).toBeVisible();
     expect(await overflow(page), "news").toBeLessThanOrEqual(0);
 
     await page.getByRole("button", { name: "Ask" }).click();

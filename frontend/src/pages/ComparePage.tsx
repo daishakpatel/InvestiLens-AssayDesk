@@ -22,10 +22,12 @@ import { MAX_COMPANIES, MIN_COMPANIES, leader, parseTickers } from "../lib/compa
 import { formatDate, toNumber } from "../lib/format";
 import { metricDisplay, metricLabel, reasonText } from "../lib/metricCatalog";
 import { useComparison, useComparisonCommentary, usePeers } from "../lib/queries";
+import { POPULAR_COMPANIES } from "../lib/config";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import type { ComparisonCell, ComparisonMetricRow, ComparisonResponse } from "../types";
 
-const DEFAULT_TICKERS = ["NVDA", "AMD", "INTC"];
+// The tickers every environment seeds, so the empty page never opens on an unknown company.
+const DEFAULT_TICKERS = POPULAR_COMPANIES.map((c) => c.ticker);
 const CHIP = "inline-flex h-8 items-center rounded-full text-sm transition-colors pointer-coarse:h-10";
 
 function Picker({ tickers, onChange }: { tickers: string[]; onChange: (next: string[]) => void }) {

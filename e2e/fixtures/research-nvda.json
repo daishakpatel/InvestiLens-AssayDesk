@@ -11,7 +11,7 @@
         "claim_id": "executive_summary_0",
         "text": "NVIDIA sells accelerated computing platforms used for applications that range from molecular simulation to climate forecasting.",
         "source_ids": [
-          "15_1_3"
+          "12_1_p3"
         ],
         "confidence_label": "strongly_supported",
         "internal_confidence": null
@@ -30,7 +30,7 @@
         "claim_id": "executive_summary_2",
         "text": "The latest annual report adds a risk factor about counterparty exposure in commercial arrangements.",
         "source_ids": [
-          "15_1A_152"
+          "12_1A_p71"
         ],
         "confidence_label": "supported",
         "internal_confidence": null
@@ -41,7 +41,7 @@
         "claim_id": "company_overview_0",
         "text": "The company's networking products include interconnects, switches, adapters and the software that ties them into data-center-scale systems.",
         "source_ids": [
-          "15_1_5"
+          "12_1_p5"
         ],
         "confidence_label": "strongly_supported",
         "internal_confidence": null
@@ -50,7 +50,7 @@
         "claim_id": "company_overview_1",
         "text": "Its computing platform is used by researchers and developers across thousands of applications.",
         "source_ids": [
-          "15_1_3"
+          "12_1_p3"
         ],
         "confidence_label": "supported",
         "internal_confidence": null
@@ -61,7 +61,7 @@
         "claim_id": "revenue_analysis_0",
         "text": "Much of the company's revenue reaches it through OEMs, ODMs, system integrators and distributors rather than directly from end customers.",
         "source_ids": [
-          "15_1A_152"
+          "12_1A_p71"
         ],
         "confidence_label": "supported",
         "internal_confidence": null
@@ -142,7 +142,7 @@
         "category": "counterparty",
         "description": "Commercial arrangements expose the company to the risk that a counterparty does not perform.",
         "source_ids": [
-          "15_1A_152"
+          "12_1A_p71"
         ],
         "change_status": "new",
         "evidence_label": "supported"
@@ -151,7 +151,7 @@
         "category": "competition",
         "description": "Failing to keep up with fast changes in technology, customer requirements and industry standards could hurt results.",
         "source_ids": [
-          "15_1A_60"
+          "12_1A_p36"
         ],
         "change_status": "reworded",
         "evidence_label": "strongly_supported"
@@ -160,7 +160,7 @@
         "category": "supply_chain",
         "description": "The company depends on foundries to deliver advanced process technologies on time and at quality.",
         "source_ids": [
-          "15_1A_100"
+          "12_1A_p48"
         ],
         "change_status": "unchanged",
         "evidence_label": "limited_evidence"
@@ -173,7 +173,7 @@
         "period": "FY2026",
         "speaker": null,
         "source_ids": [
-          "15_1_5"
+          "12_1_p5"
         ]
       }
     ],
@@ -241,7 +241,7 @@
             "claim_id": "bear_1_0",
             "text": "Revenue is concentrated in a limited number of indirect customers reached through channel partners.",
             "source_ids": [
-              "15_1A_152"
+              "12_1A_p71"
             ],
             "confidence_label": "supported",
             "internal_confidence": null

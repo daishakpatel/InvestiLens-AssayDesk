@@ -7,7 +7,7 @@ import { DEVDB, settled, signUp, withoutPrices } from "./helpers";
 
 // UI plan Step 5: the tools (Compare, Portfolio), the personal features (watchlist, alerts,
 // notifications), and the cross-cutting promises (keyboard-only use, reduced motion, axe).
-// Needs the dev stack with the seeded companies NVDA, AMD, INTC, AAPL and JPM.
+// Runs on the demo seed (NVDA, AAPL, JPM), as CI does; tests tagged DEVDB need the dev database.
 
 const figure = (page: Page, metric: string, column: number) =>
   page.getByRole("row", { name: new RegExp(`^${metric}`) }).getByRole("cell").nth(column);
@@ -24,17 +24,27 @@ async function tabUntil(page: Page, target: Locator, key: "Tab" | "Shift+Tab" = 
 test.describe("compare (§37.1)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("one table, the strongest figure emphasised, and a chart for the chosen metric", DEVDB, async ({ page }) => {
+  test("one table, the strongest figure emphasised, and a chart for the chosen metric", async ({ page }) => {
+    // Every seeded company has a P/E, so one is taken away to show how a metric nobody has reads.
+    await page.route("**/api/v1/compare?**", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      for (const row of body.metrics) {
+        if (row.metric_name === "pe_ratio") for (const cell of row.cells) cell.result.value = null;
+      }
+      await route.fulfill({ response, json: body });
+    });
     await page.goto("/compare");
     await expect(page.getByRole("list", { name: "Companies compared" }).getByRole("link")).toHaveText([
       "NVDA",
-      "AMD",
-      "INTC",
+      "AAPL",
+      "JPM",
     ]);
     // Strongest is the highest margin but the lowest debt; never green or red.
     await expect(figure(page, "Gross margin", 1).locator("span.font-semibold")).toHaveText(/%$/);
     await expect(figure(page, "Gross margin", 2).locator("span.font-semibold")).toHaveCount(0);
-    await expect(figure(page, "Total debt", 2).locator("span.font-semibold")).toHaveText(/^\$/); // AMD
+    await expect(figure(page, "Total debt", 1).locator("span.font-semibold")).toHaveText(/^\$/); // NVDA
+    await expect(figure(page, "Total debt", 2).locator("span.font-semibold")).toHaveCount(0);
     for (const tone of [".text-positive", ".text-negative"]) {
       await expect(page.getByRole("table").first().locator(tone)).toHaveCount(0);
     }
@@ -53,7 +63,7 @@ test.describe("compare (§37.1)", () => {
     expect((await download).suggestedFilename()).toBe("compare_net_margin.csv");
   });
 
-  test("the selection lives in the URL, and what the URL says is checked", DEVDB, async ({ page }) => {
+  test("the selection lives in the URL, and what the URL says is checked", async ({ page }) => {
     await page.goto("/compare?tickers=nvda,%3Cscript%3E,JPM,nvda&metric=roe");
     const chips = page.getByRole("list", { name: "Companies compared" }).getByRole("link");
     await expect(chips).toHaveText(["NVDA", "JPM"]);
@@ -64,22 +74,26 @@ test.describe("compare (§37.1)", () => {
     await gap.getByText("N/A").hover();
     await expect(page.getByRole("tooltip")).toContainText(/not|No /i);
 
-    // Add through the search palette, in pick mode: it adds to the page instead of navigating.
+    // One-tap peers add to the page.
+    await page.getByRole("button", { name: /^Add AAPL,/ }).click();
+    await expect(page).toHaveURL(/tickers=NVDA%2CJPM%2CAAPL/);
+    await expect(chips).toHaveText(["NVDA", "JPM", "AAPL"]);
+
+    // So does the search palette, in pick mode: it adds to the page instead of navigating.
+    await page.getByRole("button", { name: "Remove JPM" }).click();
     await page.getByRole("button", { name: "Add company" }).click();
     const palette = page.getByRole("dialog", { name: "Add a company to compare" });
-    await palette.getByRole("combobox").fill("amd");
-    await palette.getByRole("option", { name: /AMD/ }).first().click();
-    await expect(page).toHaveURL(/tickers=NVDA%2CJPM%2CAMD/);
-    await expect(chips).toHaveText(["NVDA", "JPM", "AMD"]);
+    await palette.getByRole("combobox").fill("jpm");
+    await palette.getByRole("option", { name: /JPM/ }).first().click();
+    await expect(page).toHaveURL(/tickers=NVDA%2CAAPL%2CJPM/);
+    await expect(chips).toHaveText(["NVDA", "AAPL", "JPM"]);
 
-    // One-tap peers, then remove; fewer than two companies is an instruction, not an error.
-    await page.getByRole("button", { name: /^Add INTC,/ }).click();
-    await expect(chips).toHaveCount(4);
-    for (const ticker of ["INTC", "AMD", "JPM"]) await page.getByRole("button", { name: `Remove ${ticker}` }).click();
+    // Fewer than two companies is an instruction, not an error.
+    for (const ticker of ["JPM", "AAPL"]) await page.getByRole("button", { name: `Remove ${ticker}` }).click();
     await expect(page.getByText("Add at least two companies to compare them.")).toBeVisible();
   });
 
-  test("the AI explanation is asked for, marked as AI, and gated on sign-in (FR-010, ADR-0006)", DEVDB, async ({
+  test("the AI explanation is asked for, marked as AI, and gated on sign-in (FR-010, ADR-0006)", async ({
     page,
   }) => {
     await page.goto("/compare");
@@ -106,10 +120,7 @@ test.describe("compare (§37.1)", () => {
 test.describe("portfolio (§37.2)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("weights recompute the results with no request; a new company asks the server once", DEVDB, async ({
-    page,
-  }) => {
-    await withoutPrices(page, "AMD");
+  test("weights recompute the results with no request; a new company asks the server once", async ({ page }) => {
     await page.goto("/portfolio");
     await expect(page.getByText("Hypothetical portfolio. Not investment advice.")).toBeVisible(); // LGL-006
     const effective = page.getByText("Effective holdings").locator("xpath=..");
@@ -136,17 +147,27 @@ test.describe("portfolio (§37.2)", () => {
     await expect(page.getByRole("img", { name: /Financials 50%, Technology 50%/ })).toBeVisible();
     expect(requests, "changing weights must not touch the network").toEqual([]);
 
+    // The demo seeds three companies, so JPM is dropped and comes back as the new one, now
+    // served without price history.
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith("/api/v1/portfolio/analyze")),
+      page.getByRole("button", { name: "Remove JPM" }).click(),
+    ]);
+    requests.length = 0;
+    await withoutPrices(page, "JPM");
     await page.getByRole("button", { name: "Add holding" }).click();
     const palette = page.getByRole("dialog", { name: "Add a holding" });
     await expect(palette.getByRole("option", { name: /NVDA/ })).toHaveCount(0); // already held
-    await palette.getByRole("combobox").fill("amd");
-    await palette.getByRole("option", { name: /AMD/ }).first().click();
-    await expect(page.getByRole("spinbutton", { name: "AMD weight, percent" })).toHaveValue("10");
-    // AMD is served without price history: said in a sentence, not hidden.
-    await expect(page.getByText(/There is no price history for AMD/)).toBeVisible();
+    await palette.getByRole("combobox").fill("jpm");
+    await palette.getByRole("option", { name: /JPM/ }).first().click();
+    await expect(page.getByRole("spinbutton", { name: "JPM weight, percent" })).toHaveValue("10");
+    // Without price history: said in a sentence, not hidden.
+    await expect(page.getByText(/There is no price history for JPM/)).toBeVisible();
     expect(requests.filter((r) => r === "POST /api/v1/portfolio/analyze")).toHaveLength(1);
 
-    for (const ticker of ["NVDA", "AAPL", "JPM", "AMD"]) await page.getByRole("button", { name: `Remove ${ticker}` }).click();
+    // Each removal below asks the server again; none of those answers is awaited.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    for (const ticker of ["NVDA", "AAPL", "JPM"]) await page.getByRole("button", { name: `Remove ${ticker}` }).click();
     await expect(page.getByText("Add a holding to see what the portfolio adds up to.")).toBeVisible();
   });
 
@@ -437,7 +458,7 @@ test.describe("across the app (UI-003)", () => {
   });
 
   for (const theme of ["dark", "light"] as const) {
-    test(`no serious accessibility violations on Home, the company page and the tools, ${theme}`, DEVDB, async ({
+    test(`no serious accessibility violations on Home, the company page and the tools, ${theme}`, async ({
       page,
     }) => {
       await page.addInitScript((t) => {
