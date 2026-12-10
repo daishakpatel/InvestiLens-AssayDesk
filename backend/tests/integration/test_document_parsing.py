@@ -40,7 +40,12 @@ def session(_migrated: None, test_engine: Engine) -> Iterator[Session]:
 @pytest.fixture
 def nvda_10k(session: Session, tmp_path: Path) -> Filing:
     ingest_company(session, "NVDA", sec=MockSecSource(), storage=FilesystemObjectStorage(tmp_path))
-    return session.scalars(select(Filing).where(Filing.filing_type == "10-K")).one()
+    return session.scalars(
+        select(Filing)
+        .where(Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
+    ).one()
 
 
 def _html() -> bytes:

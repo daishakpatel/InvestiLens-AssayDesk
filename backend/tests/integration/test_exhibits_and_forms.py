@@ -213,7 +213,7 @@ def test_parse_skips_documents_already_at_the_current_version(
     monkeypatch.setattr(doc_pipeline, "chunk_filing", counting)
     first = parse_company_documents(session, company.id, storage=storage)
     parsed_once = len(calls)
-    assert parsed_once == first.parsed == 10  # 8 chunked filings + 2 exhibits; 2 notices aside
+    assert parsed_once == first.parsed == 11  # 9 chunked filings + 2 exhibits; 2 notices aside
     second = parse_company_documents(session, company.id, storage=storage)
     assert len(calls) == parsed_once  # no parser invocation
     assert (second.parsed, second.up_to_date) == (0, first.parsed + first.notices)
@@ -257,7 +257,12 @@ def test_reparse_8k_is_idempotent_and_old_citations_fail_loudly(
     parse_company_documents(session, company.id, storage=storage)
     stale = _stale_8ks(session, company)
     assert resolve_source(session, f"{next(iter(stale))}_5_0") is not None  # before: resolves
-    tenk = session.scalars(select(Filing).where(Filing.filing_type == "10-K")).one()
+    tenk = session.scalars(
+        select(Filing)
+        .where(Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
+    ).one()
     tenk_ids = [c.paragraph_id for c in _chunks(session, tenk.document_id)]
 
     first = parse_company_documents(
@@ -314,7 +319,12 @@ def test_reparse_keeps_embeddings_of_unchanged_text(
     # DR-EX-002 (ADR-0041 cost guard): a re-parse replaces the rows, not unchanged text's vector.
     company = _nvda(session, storage)
     parse_company_documents(session, company.id, storage=storage, filing_types=["10-K"])
-    tenk = session.scalars(select(Filing).where(Filing.filing_type == "10-K")).one()
+    tenk = session.scalars(
+        select(Filing)
+        .where(Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
+    ).one()
     chunk = _chunks(session, tenk.document_id)[0]
     dim = get_settings().embedding_dimension
     chunk.embedding, chunk.embedding_model, chunk.embedding_dim = [0.5] * dim, "test-model", dim

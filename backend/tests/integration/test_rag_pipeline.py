@@ -379,7 +379,12 @@ def test_risk_query_on_real_nvda_10k(
 
     storage = FilesystemObjectStorage(tmp_path_factory.mktemp("sec"))
     ingest_company(session, "NVDA", sec=MockSecSource(), storage=storage)
-    filing = session.scalars(select(Filing).where(Filing.filing_type == "10-K")).one()
+    filing = session.scalars(
+        select(Filing)
+        .where(Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
+    ).one()
     parse_and_chunk(
         session, filing, storage=storage, html_bytes=fixture_gzip_bytes("nvda", "10k.htm.gz")
     )

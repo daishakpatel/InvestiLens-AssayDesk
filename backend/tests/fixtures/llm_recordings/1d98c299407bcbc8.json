@@ -5,7 +5,7 @@
   "response": {
     "sentences": [
       {
-        "text": "Revenue for Q2 FY2027 was $96.22 billion, up 17.9% from $81.62 billion in Q1 FY2027 and up 105.85% from $46.74 billion in Q2 FY2026.",
+        "text": "Revenue for Q2 FY2027 was $96.22 billion, up from $81.62 billion in Q1 FY2027 and $46.74 billion in Q2 FY2026.",
         "source_ids": [
           "xbrl:NVDA:revenue:Q2-FY2027",
           "xbrl:NVDA:revenue:Q1-FY2027",
@@ -13,22 +13,25 @@
         ]
       },
       {
-        "text": "Gross margin was 74.98%, compared to 74.93% in the prior quarter and 72.42% in Q2 FY2026, while operating margin reached 66.24%.",
+        "text": "Gross margin for the quarter was 74.98%, compared to 74.93% in the prior quarter and 72.42% in Q2 FY2026.",
         "source_ids": [
           "xbrl:NVDA:gross_profit:Q2-FY2027",
           "xbrl:NVDA:revenue:Q2-FY2027",
           "xbrl:NVDA:gross_profit:Q1-FY2027",
           "xbrl:NVDA:revenue:Q1-FY2027",
           "xbrl:NVDA:gross_profit:Q2-FY2026",
-          "xbrl:NVDA:revenue:Q2-FY2026",
-          "xbrl:NVDA:operating_income:Q2-FY2027",
-          "xbrl:NVDA:operating_income:Q1-FY2027",
-          "xbrl:NVDA:operating_income:Q2-FY2026"
+          "xbrl:NVDA:revenue:Q2-FY2026"
         ]
       },
       {
-        "text": "EPS (GAAP, diluted) for Q2 FY2027 was $2.46 per share, versus $2.39 per share in Q1 FY2027 and $1.08 per share in Q2 FY2026.",
+        "text": "Operating margin was reported at 66.24%, while diluted GAAP EPS reached $2.46 per share.",
         "source_ids": [
+          "xbrl:NVDA:operating_income:Q2-FY2027",
+          "xbrl:NVDA:revenue:Q2-FY2027",
+          "xbrl:NVDA:operating_income:Q1-FY2027",
+          "xbrl:NVDA:revenue:Q1-FY2027",
+          "xbrl:NVDA:operating_income:Q2-FY2026",
+          "xbrl:NVDA:revenue:Q2-FY2026",
           "xbrl:NVDA:eps_diluted:Q2-FY2027",
           "xbrl:NVDA:eps_diluted:Q1-FY2027",
           "xbrl:NVDA:eps_diluted:Q2-FY2026"

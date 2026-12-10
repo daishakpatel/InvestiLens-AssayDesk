@@ -3,16 +3,16 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import report from "../fixtures/research-nvda.json" with { type: "json" };
-import { DEVDB, settled } from "./helpers";
+import { settled } from "./helpers";
 
 // UI plan Step 4: the reading surfaces (Research, Filings, News) and the two things that open
 // beside them, the evidence behind a citation and the assistant. Runs on the demo seed, as CI does
-// (see docs/testing.md); tests tagged DEVDB need the dev database, whose filing ids these are.
+// (see docs/testing.md); the filing ids below are that seed's.
 //
 // The research report is a fixture: databases hold FakeLLM placeholder reports, too sparse to
 // exercise the layout. Its source ids are the demo seed's, so every citation in it resolves there.
 const company = "/company/NVDA";
-const LATEST_PARSED_10K = "15"; // 10-K filed Feb 25, 2026; compared with the one filed Feb 26, 2025
+const LATEST_PARSED_10K = "10"; // the demo seed's 10-K filed Feb 25, 2026; compared with the one filed Feb 26, 2025
 
 const panel = (page: Page) => page.getByRole("dialog");
 const overflow = (page: Page) =>
@@ -177,7 +177,7 @@ test.describe("desktop", () => {
     await expect(page.getByText(/could not be read/i)).toBeVisible({ timeout: 20_000 });
   });
 
-  test("filing changes: a plain summary, an inline word diff, both filings one click away (§37.4)", DEVDB, async ({
+  test("filing changes: a plain summary, an inline word diff, both filings one click away (§37.4)", async ({
     page,
   }) => {
     await page.goto(`${company}/filings?filing=${LATEST_PARSED_10K}`);
@@ -202,7 +202,12 @@ test.describe("desktop", () => {
     // "Prior filing" and "This filing" both open in the panel.
     await item.getByRole("button", { name: "Open source 1", exact: true }).click();
     await expect(panel(page).getByRole("link", { name: "Open original" })).toHaveAttribute("href", /nvda-20250126/);
-    await item.getByRole("button", { name: "Open source 10", exact: true }).click();
+    // Its number follows the prior filing's passages, so it is found by its label instead.
+    await item
+      .locator("span", { hasText: /^This filing/ })
+      .getByRole("button", { name: /^Open source \d+$/ })
+      .first()
+      .click();
     await expect(panel(page)).toHaveCount(1);
     await expect(panel(page).getByRole("link", { name: "Open original" })).toHaveAttribute("href", /nvda-20260125/);
     await panel(page).getByRole("button", { name: "Close panel" }).click();
@@ -220,9 +225,9 @@ test.describe("desktop", () => {
     await expect(page.getByRole("list", { name: "Filing sections" }).getByRole("listitem").first()).toBeVisible();
   });
 
-  test("filings: nothing to compare is said plainly, and an 8-K has only an outline (§37.4)", DEVDB, async ({ page }) => {
+  test("filings: nothing to compare is said plainly, and an 8-K has only an outline (§37.4)", async ({ page }) => {
     // Risk factors unreadable (422): said as it is, with the wider comparison offered.
-    await page.route(/\/filings\/15\/diff\?.*kind=risk_factor/, (route) =>
+    await page.route(new RegExp(`/filings/${LATEST_PARSED_10K}/diff\\?.*kind=risk_factor`), (route) =>
       route.fulfill({ status: 422, json: { title: "one of the filings has no parsed sections", status: 422 } }),
     );
     await page.goto(`${company}/filings?filing=${LATEST_PARSED_10K}`);
@@ -235,7 +240,7 @@ test.describe("desktop", () => {
     await page.getByRole("navigation", { name: "Filings" }).getByRole("link").last().click();
     await expect(page.getByText(/There is no earlier 10-K on file/)).toBeVisible();
 
-    await page.getByRole("radio", { name: "8-K" }).click();
+    await page.getByRole("radio", { name: "8-K", exact: true }).click();
     await page.getByRole("navigation", { name: "Filings" }).getByRole("link").first().click();
     await expect(page.getByRole("heading", { name: /^8-K filed/ })).toBeVisible();
     await expect(page.getByRole("tab")).toHaveCount(0);
@@ -417,7 +422,7 @@ test.describe("desktop", () => {
   });
 
   for (const theme of ["dark", "light"] as const) {
-    test(`no serious accessibility violations, ${theme} (UI-003)`, DEVDB, async ({ page }) => {
+    test(`no serious accessibility violations, ${theme} (UI-003)`, async ({ page }) => {
       await page.addInitScript((t) => {
         if (t === "light") localStorage.setItem("il-theme", "light");
       }, theme);
@@ -453,7 +458,7 @@ test.describe("desktop", () => {
 test.describe("phone", () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test("filings: the list is the page, a filing opens as its own view (UI-006)", DEVDB, async ({ page }) => {
+  test("filings: the list is the page, a filing opens as its own view (UI-006)", async ({ page }) => {
     await page.goto(`${company}/filings`);
     const list = page.getByRole("navigation", { name: "Filings" });
     await expect(list).toBeVisible();
@@ -462,7 +467,7 @@ test.describe("phone", () => {
 
     await list.getByRole("radio", { name: "10-K", exact: true }).click();
     await list.getByRole("link", { name: /Filed Feb 25, 2026/ }).click();
-    await expect(page).toHaveURL(/filing=15/);
+    await expect(page).toHaveURL(new RegExp(`filing=${LATEST_PARSED_10K}$`));
     await expect(list).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "10-K filed Feb 25, 2026" })).toBeFocused();
     await expect(page.getByTestId("diff-summary")).toBeVisible();

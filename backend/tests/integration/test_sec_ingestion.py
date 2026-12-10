@@ -91,7 +91,12 @@ def test_ingest_populates_all_tables(session: Session, storage: FilesystemObject
     assert counts.exhibits == 2
     assert _count(session, FinancialFact) == counts.facts
 
-    filing = session.scalars(select(Filing).where(Filing.filing_type == "10-K")).one()
+    filing = session.scalars(
+        select(Filing)
+        .where(Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
+    ).one()
     assert filing.accession_number and filing.content_hash and filing.source_url
     assert filing.raw_document_location  # raw preserved (ING-008)
 
@@ -128,7 +133,12 @@ def test_reingest_restores_a_missing_document(
     # is gone (another storage root, a wiped directory) was skipped for good, so it could never
     # be parsed; a re-run fetches it again without duplicating the filing.
     ingest_company(session, "NVDA", sec=MockSecSource(), storage=storage)
-    tenk = session.scalars(select(Filing).where(Filing.filing_type == "10-K")).one()
+    tenk = session.scalars(
+        select(Filing)
+        .where(Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
+    ).one()
     assert tenk.raw_document_location is not None
     storage._path(tenk.raw_document_location).unlink()
     filings_before = _count(session, Filing)

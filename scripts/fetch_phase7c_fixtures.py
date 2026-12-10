@@ -40,6 +40,8 @@ PINNED = [
     ("0001045810-26-000024", "8k_502.htm", ()),  # Items 5.02, 9.01 (EX-10.1 is ignored)
     ("0001045810-26-000036", "def14a.htm", ()),
     ("0001045810-26-000037", "defa14a.htm", ()),
+    # The prior-year 10-K, so the filing diff has something to compare against (ADR-0078).
+    ("0001045810-25-000023", "10k_prior.htm", ()),
 ]
 SYNTHETIC = [
     # (form, accession, filing date, report date, local name, body)

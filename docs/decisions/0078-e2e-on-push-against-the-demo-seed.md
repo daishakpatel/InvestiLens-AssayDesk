@@ -28,10 +28,11 @@ by the spec).
 
 ## Consequences
 
-Every push now checks 86 behavioural tests, the five-minute path and 36 screenshots on data
-that cannot drift, so breakage shows up the day it lands. The 13 `@devdb` tests remain manual
+Every push now checks 92 behavioural tests, the five-minute path and 36 screenshots on data
+that cannot drift, so breakage shows up the day it lands. The 7 `@devdb` tests remain manual
 until each is ported onto the demo seed. That is the way to shrink the tag, and the TODO lists
-them. The demo's recorded model answers are keyed by the exact prompt (ADR-0050), so a prompt
+them. Porting may add to the offline fixtures: NVIDIA's FY2025 10-K was added so the filing
+diff has a prior year, which every backend test that reads the NVDA manifest now also sees. The demo's recorded model answers are keyed by the exact prompt (ADR-0050), so a prompt
 or retrieval change silently turns them into abstentions. The vertical slice now catches that,
 and fixing it means re-recording (`make record-demo`, a few cents of live calls). Bumping
 `@playwright/test` means bumping the image tag and retaking the Linux baselines. Revisit as a

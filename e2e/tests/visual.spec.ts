@@ -58,6 +58,10 @@ async function prepare(page: Page, theme: "dark" | "light") {
 async function open(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
+  // A quiet network is not a loaded page: on a slow machine the data requests have not even
+  // started yet, and the picture would be the loading skeleton.
+  await expect(page.locator(".animate-shimmer")).toHaveCount(0, { timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
   await settled(page);
 }

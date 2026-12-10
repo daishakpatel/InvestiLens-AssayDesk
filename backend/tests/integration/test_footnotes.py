@@ -184,7 +184,10 @@ def test_unreadable_10k_degrades_to_gaps(session: Session, tmp_path: Path) -> No
 
     # A 10-K whose raw document was never stored degrades the same way.
     ten_k = session.scalars(
-        select(Filing).where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        select(Filing)
+        .where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
     ).one()
     ten_k.raw_document_location = None
     build_company_footnotes(session, company, read_raw=storage.get)
@@ -266,7 +269,10 @@ def test_parse_stores_notes_and_summaries_are_cached(
 ) -> None:
     company, _ = _company(session, "NVDA", FilesystemObjectStorage(tmp_path), parse=True)
     filing = session.scalars(
-        select(Filing).where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        select(Filing)
+        .where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
     ).one()
     document = session.get(Document, filing.document_id)
     assert document is not None
@@ -308,7 +314,10 @@ def test_notes_endpoint_errors(session: Session, client: TestClient, tmp_path: P
     assert eight_k is not None
     assert client.get(f"/api/v1/companies/NVDA/notes?filing_id={eight_k.id}").status_code == 422
     ten_k = session.scalars(
-        select(Filing).where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        select(Filing)
+        .where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
     ).one()
     unsegmented = client.get(f"/api/v1/companies/NVDA/notes?filing_id={ten_k.id}").json()
     assert unsegmented["low_confidence"] and unsegmented["notes"] == []
@@ -316,16 +325,20 @@ def test_notes_endpoint_errors(session: Session, client: TestClient, tmp_path: P
 
 def _latest_10k(session: Session, company: Company) -> Filing:
     return session.scalars(
-        select(Filing).where(
+        select(Filing)
+        .where(
             Filing.company_id == company.id,
             Filing.filing_type == "10-K",
             Filing.accession_number != "older-10k",
         )
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
     ).one()
 
 
 def _older_10k(session: Session, company: Company, storage: FilesystemObjectStorage) -> Filing:
-    """Last year's 10-K: the same filing with the debt note's covenant sentence reworded."""
+    """Last year's 10-K: the same filing with the debt note's covenant sentence reworded. Dated
+    the day before the latest, so it, not the real FY2025 10-K in the fixtures, is compared."""
     html = fixture_gzip_bytes("nvda", "10k.htm.gz").decode("utf-8", "ignore")
     edited = html.replace("we complied with the required covenants", "we met every covenant")
     assert edited != html
@@ -336,14 +349,17 @@ def _older_10k(session: Session, company: Company, storage: FilesystemObjectStor
     session.add(document)
     session.flush()
     latest = session.scalars(
-        select(Filing).where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        select(Filing)
+        .where(Filing.company_id == company.id, Filing.filing_type == "10-K")
+        .order_by(Filing.filing_date.desc())
+        .limit(1)
     ).one()
     assert latest.filing_date is not None
     older = Filing(
         document_id=document.id,
         company_id=company.id,
         filing_type="10-K",
-        filing_date=latest.filing_date - timedelta(days=365),
+        filing_date=latest.filing_date - timedelta(days=1),
         period_end=date(2025, 1, 26),
         accession_number="older-10k",
         raw_document_location=key,

@@ -233,23 +233,29 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       secret and the `DEMO_API_URL` variable (docs/deploy-demo.md). The DoD's "deliberately
       broken branch in the PR description" needs a PR. `[code]`
 - [x] **E2E is manual-only**: fixed 2026-12-09 (ADR-0078). `e2e.yml` runs on every push to
-      `develop`/`main` against the demo seed: the vertical slice, 86 behavioural tests + axe, and
+      `develop`/`main` against the demo seed: the vertical slice, 92 behavioural tests + axe, and
       36 screenshots against Linux baselines taken in the Playwright image. Fixed on the way:
       Financials overflowed 4 px at 360 px (valuation range labels), Filings 68 px (the
       filing-type control did not wrap); the tab spec still expected five tabs, the vertical
       slice clicked the removed Earnings quality tab, and the visual recording and baselines were
-      two months stale. `[code]`
-- [ ] **Demo's recorded model answers are stale** (found 2026-12-09): they are keyed by the exact
-      prompt (ADR-0050), and chat/guidance prompts changed in November, so the demo's cited
-      question now abstains and NVIDIA shows no guidance. The vertical slice (and so `e2e.yml`)
-      fails at step 2 until `make record-demo` is run (~4 live calls, a few cents). `[code]`
-- [ ] **13 E2E tests tagged `@devdb`** (ADR-0078) are not in CI. Nine are already ported onto
-      the demo seed (compare ×3, portfolio, no-prices, research citations ×2, tools axe ×2).
-      What is left:
-      - reading (filing diff, 8-K outline, axe ×2, phone filings) and tools (keyboard path): these
-        need a prior-year NVDA 10-K in the offline fixtures (`backend/tests/fixtures/nvda/`);
-      - governance, guidance and footnotes "populated": these need AI-extracted rows, so they wait
-        on `make record-demo` (above);
+      two months stale. The first Linux baselines (taken under emulation) caught the loading
+      skeleton on 30 screens, so the first CI run failed; the visual spec now waits until no
+      skeleton is left before it takes a picture. `[code]`
+- [x] **Demo's recorded model answers were stale**: re-recorded 2026-12-09 (`make record-demo`,
+      3 live calls): NVIDIA's guidance, the earnings brief and the cited risk-factor answer. The
+      two recordings no prompt could reach any more were removed. The vertical slice passes
+      again and `docs/media/demo.gif` was regenerated. Any change to those prompts or their
+      retrieval needs another `make record-demo`. `[code]`
+- [ ] **7 E2E tests tagged `@devdb`** (ADR-0078) are not in CI. Fifteen are already ported onto
+      the demo seed: compare ×3, portfolio, no-prices, research citations ×2, tools axe ×2, and,
+      since NVIDIA's FY2025 10-K joined the offline fixtures (`nvda/10k_prior.htm.gz`, pinned in
+      `scripts/fetch_phase7c_fixtures.py`), the filing diff, 8-K outline, reading axe ×2, phone
+      filings and the keyboard path. What is left:
+      - governance, guidance and footnotes "populated": recordings alone are not enough. The demo
+        build extracts no board facts and writes no footnote summaries, and the fixtures hold
+        one earnings release, so there is no multi-quarter guidance track record. Porting them
+        means adding those steps (and their recordings) to `scripts/demo_db.py` /
+        `record_demo_llm.py`, or more earnings-release fixtures;
       - screenshots ×4: a capture tool that needs the dev server's `/_ui`, so it stays out by design.
       `[code]`
 

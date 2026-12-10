@@ -3,11 +3,11 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import report from "../fixtures/research-nvda.json" with { type: "json" };
-import { DEVDB, settled, signUp, withoutPrices } from "./helpers";
+import { settled, signUp, withoutPrices } from "./helpers";
 
 // UI plan Step 5: the tools (Compare, Portfolio), the personal features (watchlist, alerts,
 // notifications), and the cross-cutting promises (keyboard-only use, reduced motion, axe).
-// Runs on the demo seed (NVDA, AAPL, JPM), as CI does; tests tagged DEVDB need the dev database.
+// Runs on the demo seed (NVDA, AAPL, JPM), as CI does.
 
 const figure = (page: Page, metric: string, column: number) =>
   page.getByRole("row", { name: new RegExp(`^${metric}`) }).getByRole("cell").nth(column);
@@ -398,7 +398,7 @@ test.describe("watchlist, alerts and notifications (§26.2, FR-007)", () => {
 test.describe("across the app (UI-003)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the happy path by keyboard alone: search, company, research, a citation, the assistant", DEVDB, async ({
+  test("the happy path by keyboard alone: search, company, research, a citation, the assistant", async ({
     page,
   }) => {
     await signUp(page); // typed into a form; everything after this uses keys only
@@ -510,7 +510,7 @@ test.describe("phone (UI-003, UI-006)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("every control answers to a touch target at least 40 px across", async ({ page }) => {
-    const paths = ["/", "/login", "/company/NVDA", "/company/NVDA/financials", "/company/NVDA/filings?filing=15"];
+    const paths = ["/", "/login", "/company/NVDA", "/company/NVDA/financials", "/company/NVDA/filings?filing=10"];
     paths.push("/company/NVDA/research", "/company/NVDA/news", "/compare", "/portfolio");
     await page.route("**/companies/NVDA/research/latest", (route) => route.fulfill({ json: report }));
     for (const path of paths) {
