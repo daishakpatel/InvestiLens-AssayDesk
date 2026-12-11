@@ -77,6 +77,22 @@ class InsiderTransaction(Base):
     is_10b5_1: Mapped[bool | None] = mapped_column(Boolean)
 
 
+class InsiderFiling(Base):
+    """A Form 4 that has been read, whether or not it held a row to store (ADR-0079): one that
+    reports only derivative trades leaves no `insider_transactions` row, and without this it
+    would be fetched again on every run."""
+
+    __tablename__ = "insider_filings"
+
+    id: Mapped[intpk]
+    company_id: Mapped[int] = mapped_column(
+        ForeignKey("companies.id", ondelete="CASCADE"), index=True
+    )
+    accession_number: Mapped[str] = mapped_column(String(32), unique=True)
+    filing_date: Mapped[date | None] = mapped_column(Date)
+    transactions: Mapped[int] = mapped_column(Integer, server_default="0")  # rows it yielded
+
+
 class InstitutionalHolding(Base):
     """13F institutional holdings (P2)."""
 

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.cache.cache import invalidate_company
 from app.config import get_settings
 from app.ingestion.sec.form4 import parse_form4, raw_xml_document
-from app.models import InsiderTransaction
+from app.models import InsiderFiling, InsiderTransaction
 from app.providers.sec import get_sec_source
 from app.providers.sec.base import FilingRef, SecSource
 from app.repositories import companies as company_repo
@@ -70,6 +70,15 @@ def _store(session: Session, company_id: int, ref: FilingRef, xml: bytes) -> int
                 is_10b5_1=t.is_10b5_1,
             )
         )
+    # Recorded even when empty, so a filing with no row to store is not fetched again.
+    session.add(
+        InsiderFiling(
+            company_id=company_id,
+            accession_number=ref.accession_number,
+            filing_date=date.fromisoformat(ref.filing_date),
+            transactions=len(form.transactions),
+        )
+    )
     session.flush()
     return len(form.transactions)
 
@@ -105,9 +114,7 @@ def ingest_insiders(
     counts.amendments = sum(1 for r in listed if r.form == "4/A")
     known = set(
         session.scalars(
-            select(InsiderTransaction.accession_number)
-            .where(InsiderTransaction.company_id == company.id)
-            .distinct()
+            select(InsiderFiling.accession_number).where(InsiderFiling.company_id == company.id)
         )
     )
     for ref in (r for r in listed if r.form == "4"):

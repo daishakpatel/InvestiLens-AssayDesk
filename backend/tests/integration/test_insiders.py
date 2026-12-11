@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.insiders.ingest import ingest_insiders
 from app.main import app
-from app.models import IngestionDeadLetter, InsiderTransaction
+from app.models import IngestionDeadLetter, InsiderFiling, InsiderTransaction
 from app.providers.sec.base import FilingRef
 from app.providers.sec.mock import MockSecSource
 from app.repositories import companies as company_repo
@@ -106,6 +106,34 @@ def test_one_unreadable_filing_is_dead_lettered_and_the_rest_are_kept(
         select(IngestionDeadLetter.payload_ref).where(IngestionDeadLetter.source == "form4")
     ).all()
     assert "0001199039-26-000012" in letters
+
+
+def test_a_form_4_with_nothing_to_store_is_read_once(
+    session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A filing with only derivative trades leaves no transaction row, but is still recorded as
+    read, so the next run does not fetch it again."""
+    real = MockSecSource.fetch_document
+    fetched: list[str] = []
+
+    def derivative_only(self: MockSecSource, ref: FilingRef) -> bytes:
+        fetched.append(ref.accession_number)
+        if ref.accession_number == "0001197647-26-000005":
+            return b"<ownershipDocument><documentType>4</documentType></ownershipDocument>"
+        return real(self, ref)
+
+    monkeypatch.setattr(MockSecSource, "fetch_document", derivative_only)
+    first = ingest_insiders(session, "NVDA", sec=MockSecSource(), today=_TODAY)
+    assert (first.filings, first.transactions) == (5, 13)
+    empty = session.scalars(
+        select(InsiderFiling).where(InsiderFiling.accession_number == "0001197647-26-000005")
+    ).one()
+    assert empty.transactions == 0
+
+    fetched.clear()
+    again = ingest_insiders(session, "NVDA", sec=MockSecSource(), today=_TODAY)
+    assert (again.filings, again.known) == (0, 5)
+    assert fetched == []
 
 
 def test_activity_totals_open_market_trades_and_says_sales_may_be_planned(

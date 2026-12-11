@@ -17,7 +17,7 @@ from app.models.financial import (
 )
 from app.models.governance import ExecCompFact
 from app.models.guidance import GuidanceItem, GuidanceOutcome
-from app.models.news import InsiderTransaction, InstitutionalHolding, News
+from app.models.news import InsiderFiling, InsiderTransaction, InstitutionalHolding, News
 from app.models.ops import (
     DataFreshness,
     DataQualityIssue,
@@ -73,6 +73,7 @@ __all__ = [
     "GuidanceOutcome",
     "IngestionDeadLetter",
     "IngestionRun",
+    "InsiderFiling",
     "InsiderTransaction",
     "InstitutionalHolding",
     "Job",

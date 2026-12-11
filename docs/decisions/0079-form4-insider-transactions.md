@@ -20,7 +20,9 @@ Build Form 4 only. `app/insiders/ingest.py` lists a company's Form 4s within
 `BACKFILL_FORM4_MONTHS` (default 24, ING-002), fetches each filing's raw XML (EDGAR lists the
 XSL rendering as the primary document; the XML sits beside it) and `app/ingestion/sec/form4.py`
 parses it with `defusedxml` into one `insider_transactions` row per non-derivative transaction,
-keyed by (accession, line) so a re-run is idempotent. The 10b5-1 flag is per transaction: true
+keyed by (accession, line). Every Form 4 read is recorded in `insider_filings`, even one with
+no row to store (a filing of only derivative trades: 316 of 2,232 across the 12 dev companies),
+so a re-run fetches only filings it has not read. The 10b5-1 flag is per transaction: true
 when the row cites a footnote naming Rule 10b5-1, false when the filing has the 10b5-1 checkbox
 (added in 2023) and the row cites none, null for older filings. Form 4s are not stored as
 `filings` rows: they carry no prose to parse, embed or cite, and would swamp the Filings tab. A

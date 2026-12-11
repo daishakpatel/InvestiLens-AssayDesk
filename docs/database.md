@@ -16,7 +16,7 @@ file in the same PR (DB-001).
 - **Constraint/index names** follow a fixed naming convention (see `app/models/base.py`) so
   migrations stay deterministic and reviewable.
 
-## Tables by domain (46 tables)
+## Tables by domain (50 tables)
 
 ```text
 Reference        companies ──< company_identifiers
@@ -40,6 +40,7 @@ Financials       companies ──< financial_facts        (raw XBRL, point-in-ti
                  companies ──< corporate_actions
 
 Ownership        companies ──< insider_transactions (Form 4, one row per accession + line; ADR-0079)
+                 companies ──< insider_filings (every Form 4 read, rows or not; ADR-0079)
                  companies ──< institutional_holdings
 
 AI output        companies ──< research_reports ──< research_sources
