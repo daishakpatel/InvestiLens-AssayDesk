@@ -21,6 +21,7 @@ _SEED = ["NVDA", "AAPL", "JPM"]
 def daily_pipeline(tickers: list[str] | None = None) -> str:
     """Kick off the ordered daily refresh chain for the seed/watched universe (§21.3)."""
     from app.tasks.ingestion import (
+        fetch_insider_and_holdings,
         fetch_market_data,
         fetch_news,
         fetch_sec_filings,
@@ -33,6 +34,7 @@ def daily_pipeline(tickers: list[str] | None = None) -> str:
     # Per-ticker parse/metrics, fanned into the chain after the batch fetches.
     steps = [
         fetch_sec_filings.si(tickers),
+        fetch_insider_and_holdings.si(tickers),
         fetch_market_data.si(tickers),
         fetch_news.si(tickers),
     ]

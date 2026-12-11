@@ -25,6 +25,7 @@ dependencies = [
     "redis>=8.1.0",
     "celery[redis]>=5.4",
     "minio>=7.2",
+    "defusedxml>=0.7.1",
 ]
 
 [dependency-groups]
@@ -39,6 +40,7 @@ dev = [
     "pip-audit>=2.10.1",
     "fakeredis>=2.39.0",
     "pillow>=11",                 # stitches the README demo GIF from Playwright frames (7l)
+    "types-defusedxml>=0.7.0.20260504",
 ]
 
 [tool.uv]

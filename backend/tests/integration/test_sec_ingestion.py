@@ -35,7 +35,10 @@ from app.utils.storage import FilesystemObjectStorage
 
 NVDA_CIK = "0001045810"
 # Every NVDA fixture filing is inside the backfill windows (FR-EX-009/010).
-FIXTURE_FILINGS = len(MockSecSource().list_filings(NVDA_CIK))
+# Form 4s are read by the insider ingest, never stored as filings (ADR-0079).
+FIXTURE_FILINGS = sum(
+    1 for f in MockSecSource().list_filings(NVDA_CIK) if f.form not in ("4", "4/A")
+)
 EIGHT_KS = sum(1 for f in MockSecSource().list_filings(NVDA_CIK) if f.form == "8-K")
 
 

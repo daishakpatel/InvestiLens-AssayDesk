@@ -21,6 +21,11 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
 - Fiscal periods are taken from each filing's own dates, never inferred from calendar dates. A
   company with an unusual fiscal year (NVIDIA ends in late January) is labelled by its fiscal
   year, which can read as "a year ahead" of the calendar.
+- Insider trades come from Form 4s filed in the last 24 months (ADR-0079). Amended Form 4s (4/A)
+  are counted but not read, so a corrected trade shows as first filed. Only the first reporting
+  owner and the non-derivative table are read: a joint filing names one person, and option grants
+  and exercises reported in the derivative table are not shown. Form 4s filed before the 2023
+  10b5-1 checkbox leave the plan flag unknown.
 
 ## Coverage
 
@@ -110,7 +115,7 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
 - Analyst consensus estimates and "beat/miss vs the Street". There is no licensed source
   (ADR-0047), so guidance is compared only with the company's own outlook.
 - Earnings-call transcripts and Q&A analysis (ADR-0011).
-- Insider trades (Form 4) and institutional ownership (13F). Those endpoints return empty lists.
+- Institutional ownership (13F): `/ownership` returns an empty list (ADR-0079).
 - Options data, short interest and intraday market data.
 - DCF and scenario tools, a screener, exports beyond browser print and CSV.
 

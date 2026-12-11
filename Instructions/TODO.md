@@ -31,7 +31,8 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 ## 1. Decisions waiting on the project owner
 
 - [ ] Product sign-off on AI budget placeholders ($5/user/month, $0.50 in demo, $25/day global). `[notes]`
-- [ ] Form 4 / 13F in scope or not (spec Appendix F #10). `[notes]`
+- [x] Form 4 / 13F in scope or not (spec Appendix F #10): decided 2026-12-10, Form 4 in, 13F out
+      (ADR-0079). `[notes]`
 
 ## 2. MVP Definition of Done (spec §36) — not yet met
 
@@ -233,7 +234,7 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       secret and the `DEMO_API_URL` variable (docs/deploy-demo.md). The DoD's "deliberately
       broken branch in the PR description" needs a PR. `[code]`
 - [x] **E2E is manual-only**: fixed 2026-12-09 (ADR-0078). `e2e.yml` runs on every push to
-      `develop`/`main` against the demo seed: the vertical slice, 92 behavioural tests + axe, and
+      `develop`/`main` against the demo seed: the vertical slice, 93 behavioural tests + axe, and
       36 screenshots against Linux baselines taken in the Playwright image. Fixed on the way:
       Financials overflowed 4 px at 360 px (valuation range labels), Filings 68 px (the
       filing-type control did not wrap); the tab spec still expected five tabs, the vertical
@@ -267,8 +268,13 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 
 ## 3. Spec features not built (P2)
 
-- [ ] **Insiders & ownership** (§10.15): no Form 4 / 13F ingestion; endpoints return `[]`; the
-      `ownership` route redirects to overview. `[code]`
+- [x] **Insiders & ownership** (§10.15): Form 4 built 2026-12-10 (ADR-0079). Refresh, catch-up and
+      the daily chain read each company's Form 4s from the last 24 months into
+      `insider_transactions`; `/insiders` returns the trades, 12-month open-market totals with the
+      10b5-1 share, a monthly series and the required pre-scheduled note; the Governance tab
+      shows them. 13F stays out: `/ownership` returns `[]` and its route redirects to overview.
+      Not done: 4/A amendments (counted, not read), joint filers, the derivative table, a
+      monthly chart in the UI (the API has the series). `[code]`
 - [ ] **DCF and scenario tools** (§37.6): nothing exists. `[code]`
 - [x] **ROIC (annual) and revenue CAGR are still unpersisted**: done 2026-11-23 (ADR-0073):
       annual `effective_tax_rate`, `roic` and `revenue_cagr_3y` rows, inputs cited. `[code]`

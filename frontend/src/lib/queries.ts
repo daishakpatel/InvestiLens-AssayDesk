@@ -31,6 +31,7 @@ import type {
   EarningsQualityResponse,
   FootnoteFactsResponse,
   GovernanceHistoryResponse,
+  InsiderActivity,
   GovernanceResponse,
   GuidanceResponse,
   GuidanceTrackRecord,
@@ -264,6 +265,18 @@ export function useGovernanceHistory(ticker: string): UseQueryResult<GovernanceH
     queryFn: async ({ signal }) => {
       const { data } = await apiRequest<unknown>(`/companies/${ticker}/governance/history`, { signal });
       return parse.governanceHistory(data);
+    },
+  });
+}
+
+/** Form 4 insider trades with their 12-month open-market totals (§10.15, ADR-0079). */
+export function useInsiders(ticker: string): UseQueryResult<InsiderActivity> {
+  return useQuery({
+    queryKey: ["insiders", ticker],
+    staleTime: 10 * MINUTE,
+    queryFn: async ({ signal }) => {
+      const { data } = await apiRequest<unknown>(`/companies/${ticker}/insiders`, { signal });
+      return parse.insiderActivity(data);
     },
   });
 }

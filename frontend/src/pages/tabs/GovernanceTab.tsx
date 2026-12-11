@@ -14,6 +14,7 @@ import { AsyncContent, EmptyState } from "../../components/ui/States";
 import { formatDate, toNumber } from "../../lib/format";
 import { componentColumns, fieldText, pvpRows, ratioText, roleLabel } from "../../lib/governance";
 import { useGovernance, useGovernanceHistory } from "../../lib/queries";
+import { InsiderTrades } from "./InsiderTrades";
 import type { CompensationRow, GovernanceResponse } from "../../types";
 
 const SECTION_LABELS: Record<string, string> = {
@@ -190,94 +191,97 @@ export default function GovernanceTab() {
   const governance = useGovernance(ticker, year);
   const history = useGovernanceHistory(ticker);
   return (
-    <AsyncContent query={governance}>
-      {(data) => {
-        if (!data.filing || data.fiscal_year === null) {
+    <div className="space-y-12">
+      <AsyncContent query={governance}>
+        {(data) => {
+          if (!data.filing || data.fiscal_year === null) {
+            return (
+              <EmptyState
+                message={`${data.reason ?? "No proxy statement is available."} Proxy statements ingested for ${data.company_ticker}: ${data.proxies_ingested}.`}
+              />
+            );
+          }
+          const missing = Object.entries(data.coverage)
+            .filter(([, found]) => !found)
+            .map(([key]) => SECTION_LABELS[key] ?? key);
+          const pvp = pvpRows(data.pay_vs_performance?.points ?? []);
+          const trend = (history.data?.points ?? []).flatMap((p) => {
+            const value = toNumber(p.ceo_total_pay ?? null);
+            return value === null || !p.ceo_total_pay_source_id
+              ? []
+              : [{ window: `FY${String(p.fiscal_year).slice(2)}`, value, sourceId: p.ceo_total_pay_source_id }];
+          });
           return (
-            <EmptyState
-              message={`${data.reason ?? "No proxy statement is available."} Proxy statements ingested for ${data.company_ticker}: ${data.proxies_ingested}.`}
-            />
-          );
-        }
-        const missing = Object.entries(data.coverage)
-          .filter(([, found]) => !found)
-          .map(([key]) => SECTION_LABELS[key] ?? key);
-        const pvp = pvpRows(data.pay_vs_performance?.points ?? []);
-        const trend = (history.data?.points ?? []).flatMap((p) => {
-          const value = toNumber(p.ceo_total_pay ?? null);
-          return value === null || !p.ceo_total_pay_source_id
-            ? []
-            : [{ window: `FY${String(p.fiscal_year).slice(2)}`, value, sourceId: p.ceo_total_pay_source_id }];
-        });
-        return (
-          <div className="space-y-12">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-3xl text-caption text-subtle">
-                From the proxy statement covering fiscal {data.fiscal_year}, filed {formatDate(data.filing.filing_date)}.
-                What a proxy does not state, or what fails a check, is shown as not stated, never guessed.
-              </p>
-              {data.available_years.length > 1 && (
-                <Select
-                  aria-label="Proxy year"
-                  value={String(data.fiscal_year)}
-                  onChange={(e) => setYear(Number(e.target.value))}
-                >
-                  {data.available_years.map((y) => (
-                    <option key={y} value={y}>
-                      Fiscal {y} proxy
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </div>
-            {missing.length > 0 && (
-              <p role="note" className="-mt-8 text-caption text-warning">
-                Not found in this proxy: {missing.join(", ")}.
-              </p>
-            )}
-
-            <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-              <Board data={data} />
-              <div className="min-w-0 space-y-12">
-                <Pay data={data} />
-                <Section
-                  title="Pay versus performance"
-                  actions={<Badge>From the proxy's XBRL</Badge>}
-                >
-                  <div className="pt-4">
-                    {pvp.length > 0 ? (
-                      <PayVsTsrChart ticker={data.company_ticker} rows={pvp} />
-                    ) : (
-                      <p role="status" className="text-sm text-muted">
-                        {data.pay_vs_performance?.reason ?? "Not found in this proxy."}
-                      </p>
-                    )}
-                    {data.pay_vs_performance?.company_selected_measure && (
-                      <p className="mt-2 text-caption text-subtle">
-                        Company-selected measure: {data.pay_vs_performance.company_selected_measure}
-                      </p>
-                    )}
-                  </div>
-                </Section>
-                {trend.length > 1 && (
-                  <Section title="CEO total pay over time">
-                    <div className="pt-4">
-                      <LadderChart
-                        title="CEO total pay"
-                        rows={trend}
-                        period="Total"
-                        slug={`${data.company_ticker}_ceo_total_pay`}
-                        columnHeader="Fiscal year"
-                        source="proxy statements"
-                      />
-                    </div>
-                  </Section>
+            <div className="space-y-12">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="max-w-3xl text-caption text-subtle">
+                  From the proxy statement covering fiscal {data.fiscal_year}, filed {formatDate(data.filing.filing_date)}.
+                  What a proxy does not state, or what fails a check, is shown as not stated, never guessed.
+                </p>
+                {data.available_years.length > 1 && (
+                  <Select
+                    aria-label="Proxy year"
+                    value={String(data.fiscal_year)}
+                    onChange={(e) => setYear(Number(e.target.value))}
+                  >
+                    {data.available_years.map((y) => (
+                      <option key={y} value={y}>
+                        Fiscal {y} proxy
+                      </option>
+                    ))}
+                  </Select>
                 )}
               </div>
+              {missing.length > 0 && (
+                <p role="note" className="-mt-8 text-caption text-warning">
+                  Not found in this proxy: {missing.join(", ")}.
+                </p>
+              )}
+
+              <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <Board data={data} />
+                <div className="min-w-0 space-y-12">
+                  <Pay data={data} />
+                  <Section
+                    title="Pay versus performance"
+                    actions={<Badge>From the proxy's XBRL</Badge>}
+                  >
+                    <div className="pt-4">
+                      {pvp.length > 0 ? (
+                        <PayVsTsrChart ticker={data.company_ticker} rows={pvp} />
+                      ) : (
+                        <p role="status" className="text-sm text-muted">
+                          {data.pay_vs_performance?.reason ?? "Not found in this proxy."}
+                        </p>
+                      )}
+                      {data.pay_vs_performance?.company_selected_measure && (
+                        <p className="mt-2 text-caption text-subtle">
+                          Company-selected measure: {data.pay_vs_performance.company_selected_measure}
+                        </p>
+                      )}
+                    </div>
+                  </Section>
+                  {trend.length > 1 && (
+                    <Section title="CEO total pay over time">
+                      <div className="pt-4">
+                        <LadderChart
+                          title="CEO total pay"
+                          rows={trend}
+                          period="Total"
+                          slug={`${data.company_ticker}_ceo_total_pay`}
+                          columnHeader="Fiscal year"
+                          source="proxy statements"
+                        />
+                      </div>
+                    </Section>
+                  )}
+                </div>
+              </div>
             </div>
-          </div>
-        );
-      }}
-    </AsyncContent>
+          );
+        }}
+      </AsyncContent>
+      <InsiderTrades ticker={ticker} />
+    </div>
   );
 }

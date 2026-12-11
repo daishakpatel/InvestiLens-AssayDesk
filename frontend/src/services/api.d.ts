@@ -662,7 +662,8 @@ export interface paths {
         };
         /**
          * Get Insiders
-         * @description Form 4 insider transactions. Not yet ingested (Appendix F #10, P2) → empty.
+         * @description Form 4 insider transactions, newest first, with open-market totals for the 12 months to
+         *     the newest one and a monthly series (§10.15, ADR-0079). Empty until a refresh reads them.
          */
         get: operations["get_insiders_api_v1_companies__ticker__insiders_get"];
         put?: never;
@@ -2933,20 +2934,138 @@ export interface components {
             /** Status */
             status?: string | null;
         };
-        /** InsiderTransaction */
+        /** InsiderActivity */
+        InsiderActivity: {
+            /**
+             * Amendments Skipped
+             * @default 0
+             */
+            amendments_skipped: number;
+            /**
+             * Months
+             * @default []
+             */
+            months: components["schemas"]["InsiderMonth"][];
+            /** Note */
+            note: string;
+            /**
+             * @default {
+             *       "count": 0,
+             *       "insiders": 0,
+             *       "planned_value": "0",
+             *       "shares": "0",
+             *       "value": "0"
+             *     }
+             */
+            purchases: components["schemas"]["InsiderTally"];
+            /**
+             * @default {
+             *       "count": 0,
+             *       "insiders": 0,
+             *       "planned_value": "0",
+             *       "shares": "0",
+             *       "value": "0"
+             *     }
+             */
+            sales: components["schemas"]["InsiderTally"];
+            /** Ticker */
+            ticker: string;
+            /**
+             * Transactions
+             * @default []
+             */
+            transactions: components["schemas"]["InsiderTransaction"][];
+            /** Window End */
+            window_end?: string | null;
+            /** Window Start */
+            window_start?: string | null;
+        };
+        /** InsiderMonth */
+        InsiderMonth: {
+            /**
+             * Bought Value
+             * @default 0
+             */
+            bought_value: string;
+            /** Month */
+            month: string;
+            /**
+             * Planned Sold Value
+             * @default 0
+             */
+            planned_sold_value: string;
+            /**
+             * Sold Value
+             * @default 0
+             */
+            sold_value: string;
+        };
+        /**
+         * InsiderTally
+         * @description Open-market trades (codes P and S) in the summary window.
+         */
+        InsiderTally: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Insiders
+             * @default 0
+             */
+            insiders: number;
+            /**
+             * Planned Value
+             * @default 0
+             */
+            planned_value: string;
+            /**
+             * Shares
+             * @default 0
+             */
+            shares: string;
+            /**
+             * Value
+             * @default 0
+             */
+            value: string;
+        };
+        /**
+         * InsiderTransaction
+         * @description One common-stock transaction from a Form 4 (§10.15, ADR-0079).
+         */
         InsiderTransaction: {
+            /** Accession Number */
+            accession_number?: string | null;
+            /** Acquired Disposed */
+            acquired_disposed?: string | null;
             /** Code */
             code?: string | null;
+            /** Filing Date */
+            filing_date?: string | null;
             /** Insider Name */
             insider_name: string;
+            /** Is 10B5 1 */
+            is_10b5_1?: boolean | null;
+            /** Ownership */
+            ownership?: string | null;
+            /** Post Holdings */
+            post_holdings?: string | null;
             /** Price */
             price?: string | null;
             /** Role */
             role?: string | null;
+            /** Security Title */
+            security_title?: string | null;
             /** Shares */
-            shares?: number | null;
+            shares?: string | null;
+            /** Source Url */
+            source_url?: string | null;
             /** Transaction Date */
             transaction_date?: string | null;
+            /** Value */
+            value?: string | null;
         };
         /** JobStage */
         JobStage: {
@@ -6249,7 +6368,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InsiderTransaction"][];
+                    "application/json": components["schemas"]["InsiderActivity"];
                 };
             };
             /** @description Validation Error */

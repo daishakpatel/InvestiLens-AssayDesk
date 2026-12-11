@@ -104,12 +104,54 @@ class PricesResponse(BaseModel):
 
 
 class InsiderTransaction(BaseModel):
+    """One common-stock transaction from a Form 4 (§10.15, ADR-0079)."""
+
     insider_name: str
     role: str | None = None
     transaction_date: str | None = None
-    code: str | None = None
-    shares: int | None = None
+    filing_date: str | None = None
+    code: str | None = None  # SEC code: P buy, S sell, A grant, F tax withholding, G gift…
+    security_title: str | None = None
+    shares: Decimal | None = None
     price: Decimal | None = None
+    value: Decimal | None = None  # shares x price, when a price was paid
+    acquired_disposed: str | None = None  # "A" acquired, "D" disposed
+    post_holdings: Decimal | None = None
+    ownership: str | None = None  # "D" direct, "I" indirect
+    is_10b5_1: bool | None = None  # under a Rule 10b5-1 plan; None when the filing does not say
+    accession_number: str | None = None
+    source_url: str | None = None
+
+
+class InsiderTally(BaseModel):
+    """Open-market trades (codes P and S) in the summary window."""
+
+    count: int = 0
+    insiders: int = 0
+    shares: Decimal = Decimal(0)
+    value: Decimal = Decimal(0)
+    planned_value: Decimal = Decimal(0)  # of `value`, under a Rule 10b5-1 plan
+
+
+class InsiderMonth(BaseModel):
+    month: str  # YYYY-MM, by transaction date
+    bought_value: Decimal = Decimal(0)
+    sold_value: Decimal = Decimal(0)
+    planned_sold_value: Decimal = Decimal(0)
+
+
+class InsiderActivity(BaseModel):
+    ticker: str
+    # The summary covers the 12 months to the newest transaction, not to today, so a quiet
+    # spell reads as dated rather than as nothing.
+    window_start: str | None = None
+    window_end: str | None = None
+    purchases: InsiderTally = InsiderTally()
+    sales: InsiderTally = InsiderTally()
+    months: list[InsiderMonth] = []
+    transactions: list[InsiderTransaction] = []
+    amendments_skipped: int = 0
+    note: str
 
 
 class OwnershipHolding(BaseModel):

@@ -3959,8 +3959,178 @@
         "title": "IngestionRunSummary",
         "type": "object"
       },
-      "InsiderTransaction": {
+      "InsiderActivity": {
         "properties": {
+          "amendments_skipped": {
+            "default": 0,
+            "title": "Amendments Skipped",
+            "type": "integer"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InsiderMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "purchases": {
+            "$ref": "#/components/schemas/InsiderTally",
+            "default": {
+              "count": 0,
+              "insiders": 0,
+              "planned_value": "0",
+              "shares": "0",
+              "value": "0"
+            }
+          },
+          "sales": {
+            "$ref": "#/components/schemas/InsiderTally",
+            "default": {
+              "count": 0,
+              "insiders": 0,
+              "planned_value": "0",
+              "shares": "0",
+              "value": "0"
+            }
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "transactions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InsiderTransaction"
+            },
+            "title": "Transactions",
+            "type": "array"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start"
+          }
+        },
+        "required": [
+          "ticker",
+          "note"
+        ],
+        "title": "InsiderActivity",
+        "type": "object"
+      },
+      "InsiderMonth": {
+        "properties": {
+          "bought_value": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Bought Value",
+            "type": "string"
+          },
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "planned_sold_value": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Planned Sold Value",
+            "type": "string"
+          },
+          "sold_value": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sold Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "InsiderMonth",
+        "type": "object"
+      },
+      "InsiderTally": {
+        "description": "Open-market trades (codes P and S) in the summary window.",
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "insiders": {
+            "default": 0,
+            "title": "Insiders",
+            "type": "integer"
+          },
+          "planned_value": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Planned Value",
+            "type": "string"
+          },
+          "shares": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shares",
+            "type": "string"
+          },
+          "value": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "title": "InsiderTally",
+        "type": "object"
+      },
+      "InsiderTransaction": {
+        "description": "One common-stock transaction from a Form 4 (\u00a710.15, ADR-0079).",
+        "properties": {
+          "accession_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accession Number"
+          },
+          "acquired_disposed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired Disposed"
+          },
           "code": {
             "anyOf": [
               {
@@ -3972,9 +4142,54 @@
             ],
             "title": "Code"
           },
+          "filing_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filing Date"
+          },
           "insider_name": {
             "title": "Insider Name",
             "type": "string"
+          },
+          "is_10b5_1": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is 10B5 1"
+          },
+          "ownership": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownership"
+          },
+          "post_holdings": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Holdings"
           },
           "price": {
             "anyOf": [
@@ -3999,16 +4214,39 @@
             ],
             "title": "Role"
           },
+          "security_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Security Title"
+          },
           "shares": {
             "anyOf": [
               {
-                "type": "integer"
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Shares"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
           },
           "transaction_date": {
             "anyOf": [
@@ -4020,6 +4258,18 @@
               }
             ],
             "title": "Transaction Date"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
           }
         },
         "required": [
@@ -12154,7 +12404,7 @@
     },
     "/api/v1/companies/{ticker}/insiders": {
       "get": {
-        "description": "Form 4 insider transactions. Not yet ingested (Appendix F #10, P2) \u2192 empty.",
+        "description": "Form 4 insider transactions, newest first, with open-market totals for the 12 months to\nthe newest one and a monthly series (\u00a710.15, ADR-0079). Empty until a refresh reads them.",
         "operationId": "get_insiders_api_v1_companies__ticker__insiders_get",
         "parameters": [
           {
@@ -12172,11 +12422,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/InsiderTransaction"
-                  },
-                  "title": "Response Get Insiders Api V1 Companies  Ticker  Insiders Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/InsiderActivity"
                 }
               }
             },

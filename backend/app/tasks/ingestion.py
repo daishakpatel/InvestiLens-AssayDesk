@@ -33,6 +33,7 @@ from app.ingestion.news import ingest_news_for_tickers
 from app.ingestion.prices import ingest_prices_for_tickers
 from app.ingestion.sec import ingest_company
 from app.ingestion.sec.poller import find_new_accessions
+from app.insiders.ingest import ingest_insiders
 from app.redflags.detect import scan_company
 from app.repositories import companies as company_repo
 from app.tasks.base import RETRY_KWARGS, job_task
@@ -76,11 +77,22 @@ def fetch_news(self: Task, tickers: list[str]) -> dict[str, int]:
 
 @celery_app.task(bind=True, queue="ingestion", name="fetch_insider_and_holdings", **RETRY_KWARGS)
 def fetch_insider_and_holdings(self: Task, tickers: list[str]) -> dict[str, Any]:
-    """Form 4 / 13F ingestion is P2 and not implemented (Appendix F #10). This task exists so the
-    schedule and job list are complete; it records a no-op run rather than silently missing."""
-    with job_task(self, job_type="fetch_insider_and_holdings", params={"tickers": tickers}):
-        pass
-    return {"status": "not_implemented", "reason": "Form 4 / 13F ingestion is P2"}
+    """Form 4 insider transactions for each company (ADR-0079). 13F institutional holdings are
+    out of scope: they are filed by the funds, not the company (the name is kept for the job
+    list). One company's failure is recorded and the rest go on."""
+    counts: dict[str, Any] = {}
+    with job_task(self, job_type="fetch_insider_and_holdings", params={"tickers": tickers}) as (
+        session,
+        _progress,
+    ):
+        for ticker in tickers:
+            try:
+                with session.begin_nested():
+                    counts[ticker] = ingest_insiders(session, ticker).as_dict()
+            except Exception as exc:
+                counts[ticker] = {"error": str(exc)}
+                log_event(logger, logging.ERROR, "form4.task.failed", ticker=ticker, error=str(exc))
+    return {"status": "done", "companies": counts}
 
 
 @celery_app.task(bind=True, queue="ingestion", name="parse_documents", **RETRY_KWARGS)
@@ -164,6 +176,8 @@ def _refresh_one(ticker: str, *, models: bool = True) -> None:
     storage = get_object_storage()
     with session_scope() as session:
         ingest_company(session, ticker, storage=storage)
+    with session_scope() as session:  # SEC only, no model: on the catch-up path too
+        ingest_insiders(session, ticker)
     if models:
         ingest_prices_for_tickers(_session_factory(), [ticker])
         ingest_news_for_tickers(_session_factory(), [ticker])  # embeds headlines

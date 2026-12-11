@@ -12,8 +12,11 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
+    Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,23 +46,35 @@ class News(Base, TimestampMixin):
 
 
 class InsiderTransaction(Base):
-    """Form 4 insider transactions (P2)."""
+    """One common-stock transaction from an SEC Form 4 (§10.15, ADR-0079)."""
 
     __tablename__ = "insider_transactions"
+    __table_args__ = (
+        UniqueConstraint("accession_number", "line"),
+        Index(
+            "ix_insider_transactions_company_id_transaction_date", "company_id", "transaction_date"
+        ),
+    )
 
     id: Mapped[intpk]
     company_id: Mapped[int] = mapped_column(
         ForeignKey("companies.id", ondelete="CASCADE"), index=True
     )
     accession_number: Mapped[str | None] = mapped_column(String(32))
+    line: Mapped[int] = mapped_column(Integer, server_default="0")  # row in the filing's table
+    filing_date: Mapped[date | None] = mapped_column(Date)
+    source_url: Mapped[str | None] = mapped_column(Text)  # the filing on EDGAR
     insider_name: Mapped[str | None] = mapped_column(String(256))
-    role: Mapped[str | None] = mapped_column(String(128))
+    role: Mapped[str | None] = mapped_column(String(256))
+    security_title: Mapped[str | None] = mapped_column(String(256))
     transaction_date: Mapped[date | None] = mapped_column(Date)
     code: Mapped[str | None] = mapped_column(String(8))  # SEC transaction code
-    shares: Mapped[int | None] = mapped_column(BigInteger)
+    shares: Mapped[Quantity | None] = mapped_column()
     price: Mapped[Money | None] = mapped_column()
+    acquired_disposed: Mapped[str | None] = mapped_column(String(1))  # A / D
+    post_holdings: Mapped[Quantity | None] = mapped_column()
+    ownership: Mapped[str | None] = mapped_column(String(1))  # D direct / I indirect
     is_10b5_1: Mapped[bool | None] = mapped_column(Boolean)
-    post_holdings: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class InstitutionalHolding(Base):

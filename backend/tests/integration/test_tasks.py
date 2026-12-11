@@ -102,9 +102,10 @@ def test_ingestion_queue_tasks_run_in_eager_mode(
     monkeypatch.setattr(celery_app.conf, "task_eager_propagates", True)
     monkeypatch.setattr(task_base, "_session_factory", lambda: sessionmaker(bind=test_engine))
 
-    # P2 no-op task: records a tracked job, returns its honest "not_implemented" status.
-    insider = fetch_insider_and_holdings.apply(args=[["NVDA"]]).get()
-    assert insider["status"] == "not_implemented"
+    # Form 4 task (ADR-0079): a company it cannot read is recorded, and the job still finishes.
+    insider = fetch_insider_and_holdings.apply(args=[["ZZZZ"]]).get()
+    assert insider["status"] == "done"
+    assert "unknown ticker" in insider["companies"]["ZZZZ"]["error"]
     # Real pipeline fn over an empty test DB: nothing to embed → 0, no error.
     assert generate_embeddings.apply().get() == 0
 

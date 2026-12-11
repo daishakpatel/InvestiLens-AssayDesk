@@ -28,6 +28,7 @@ from app.finance.metrics import NOT_APPLICABLE_SECTOR
 from app.finance.quarterly_builder import coverage_metrics
 from app.finance.splits import PER_SHARE_UNIT, SHARES_UNIT, company_splits, filed_dates, restate
 from app.ingestion.documents.chunker import PARSER_VERSION
+from app.insiders.service import insider_activity
 from app.models import Company as CompanyModel
 from app.models import DocumentChunk, FinancialMetric, MetricGap
 from app.repositories import companies as company_repo
@@ -42,7 +43,7 @@ from app.schemas.company import (
     CompanyResponse,
     CompanySearchResult,
     FinancialsResponse,
-    InsiderTransaction,
+    InsiderActivity,
     MetricCoverage,
     MetricGapItem,
     MetricsCoverageResponse,
@@ -373,11 +374,11 @@ def get_prices(
     )
 
 
-@router.get("/{ticker}/insiders", response_model=list[InsiderTransaction], tags=["Ownership"])
-def get_insiders(ticker: str, db: Session = _DB) -> list[InsiderTransaction]:
-    """Form 4 insider transactions. Not yet ingested (Appendix F #10, P2) → empty."""
-    _resolve(db, ticker)
-    return []
+@router.get("/{ticker}/insiders", response_model=InsiderActivity, tags=["Ownership"])
+def get_insiders(ticker: str, db: Session = _DB) -> InsiderActivity:
+    """Form 4 insider transactions, newest first, with open-market totals for the 12 months to
+    the newest one and a monthly series (§10.15, ADR-0079). Empty until a refresh reads them."""
+    return insider_activity(db, _resolve(db, ticker))
 
 
 @router.get("/{ticker}/ownership", response_model=list[OwnershipHolding], tags=["Ownership"])

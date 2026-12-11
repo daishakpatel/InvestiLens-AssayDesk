@@ -3,6 +3,17 @@
   "cik": "0001045810",
   "filings": [
     {
+      "form": "4/A",
+      "accession_number": "0002152188-26-000007",
+      "primary_document": "xslF345X06/wk-form4a_1791925767.xml",
+      "filing_date": "2026-10-13",
+      "report_date": "2026-09-09",
+      "accepted_at": "2026-10-13T21:09:29.000Z",
+      "items": [],
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000215218826000007/xslF345X06/wk-form4a_1791925767.xml",
+      "local_file": "form4_0002152188-26-000007.xml"
+    },
+    {
       "form": "8-K",
       "accession_number": "0001045810-26-000078",
       "primary_document": "nvda-20260902.htm",
@@ -14,6 +25,28 @@
         "8.01"
       ],
       "accepted_at": "2026-09-03T16:03:56.000Z"
+    },
+    {
+      "form": "4",
+      "accession_number": "0001696841-26-000010",
+      "primary_document": "xslF345X06/wk-form4_1788386836.xml",
+      "filing_date": "2026-09-02",
+      "report_date": "2026-08-31",
+      "accepted_at": "2026-09-02T22:07:18.000Z",
+      "items": [],
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000169684126000010/xslF345X06/wk-form4_1788386836.xml",
+      "local_file": "form4_0001696841-26-000010.xml"
+    },
+    {
+      "form": "4",
+      "accession_number": "0001199039-26-000012",
+      "primary_document": "xslF345X06/wk-form4_1788387031.xml",
+      "filing_date": "2026-09-02",
+      "report_date": "2026-08-31",
+      "accepted_at": "2026-09-02T22:10:34.000Z",
+      "items": [],
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119903926000012/xslF345X06/wk-form4_1788387031.xml",
+      "local_file": "form4_0001199039-26-000012.xml"
     },
     {
       "form": "10-Q",
@@ -69,6 +102,28 @@
       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000000000026900003/8ka.htm",
       "local_file": "8ka.htm",
       "synthetic": true
+    },
+    {
+      "form": "4",
+      "accession_number": "0001197647-26-000005",
+      "primary_document": "xslF345X06/wk-form4_1783371701.xml",
+      "filing_date": "2026-07-06",
+      "report_date": "2026-07-01",
+      "accepted_at": "2026-07-06T21:01:46.000Z",
+      "items": [],
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119764726000005/xslF345X06/wk-form4_1783371701.xml",
+      "local_file": "form4_0001197647-26-000005.xml"
+    },
+    {
+      "form": "4",
+      "accession_number": "0001197649-26-000010",
+      "primary_document": "xslF345X06/wk-form4_1782208834.xml",
+      "filing_date": "2026-06-23",
+      "report_date": "2026-06-17",
+      "accepted_at": "2026-06-23T10:00:38.000Z",
+      "items": [],
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119764926000010/xslF345X06/wk-form4_1782208834.xml",
+      "local_file": "form4_0001197649-26-000010.xml"
     },
     {
       "form": "NT 10-Q",
@@ -129,6 +184,17 @@
       ],
       "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000024/nvda-20260302.htm",
       "local_file": "8k_502.htm"
+    },
+    {
+      "form": "4",
+      "accession_number": "0001197649-26-000003",
+      "primary_document": "xslF345X05/wk-form4_1772663406.xml",
+      "filing_date": "2026-03-04",
+      "report_date": "2026-03-02",
+      "accepted_at": "2026-03-04T22:30:08.000Z",
+      "items": [],
+      "url": "https://www.sec.gov/Archives/edgar/data/1045810/000119764926000003/xslF345X05/wk-form4_1772663406.xml",
+      "local_file": "form4_0001197649-26-000003.xml"
     },
     {
       "form": "10-K",

@@ -28,7 +28,7 @@ by the spec).
 
 ## Consequences
 
-Every push now checks 92 behavioural tests, the five-minute path and 36 screenshots on data
+Every push now checks 93 behavioural tests, the five-minute path and 36 screenshots on data
 that cannot drift, so breakage shows up the day it lands. The 7 `@devdb` tests remain manual
 until each is ported onto the demo seed. That is the way to shrink the tag, and the TODO lists
 them. Porting may add to the offline fixtures: NVIDIA's FY2025 10-K was added so the filing

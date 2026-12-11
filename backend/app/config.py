@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     backfill_8k_months: int = Field(default=24)  # 8-K and 8-K/A
     backfill_proxy_years: int = Field(default=3)  # DEF 14A, DEFA14A (FR-EX-010)
     backfill_nt_years: int = Field(default=3)  # NT 10-K, NT 10-Q late-filing notices
+    backfill_form4_months: int = Field(default=24)  # Form 4 insider transactions (ADR-0079)
 
     # --- Prices: Tiingo (Phase 1d, ADR-0007) ---
     tiingo_api_key: str = Field(default="")  # required only when Tiingo is the price source

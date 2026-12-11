@@ -26,6 +26,7 @@ import type {
   FootnoteFactsResponse,
   GenerateBriefResponse,
   GovernanceHistoryResponse,
+  InsiderActivity,
   GovernanceResponse,
   GuidanceResponse,
   GuidanceTrackRecord,
@@ -373,6 +374,46 @@ const governanceHistory = z.object({
       independence_ratio: decimal.nullish(),
     }),
   ),
+});
+
+// §10.15 (ADR-0079): Form 4 insider trades. Totals are computed server-side in Decimal.
+const insiderTally = z.object({
+  count: z.number(),
+  insiders: z.number(),
+  shares: decimal,
+  value: decimal,
+  planned_value: decimal,
+});
+const insiderActivity = z.object({
+  ticker: z.string(),
+  window_start: z.string().nullish(),
+  window_end: z.string().nullish(),
+  purchases: insiderTally,
+  sales: insiderTally,
+  months: z.array(
+    z.object({ month: z.string(), bought_value: decimal, sold_value: decimal, planned_sold_value: decimal }),
+  ),
+  transactions: z.array(
+    z.object({
+      insider_name: z.string(),
+      role: z.string().nullish(),
+      transaction_date: z.string().nullish(),
+      filing_date: z.string().nullish(),
+      code: z.string().nullish(),
+      security_title: z.string().nullish(),
+      shares: decimal.nullish(),
+      price: decimal.nullish(),
+      value: decimal.nullish(),
+      acquired_disposed: z.string().nullish(),
+      post_holdings: decimal.nullish(),
+      ownership: z.string().nullish(),
+      is_10b5_1: z.boolean().nullish(),
+      accession_number: z.string().nullish(),
+      source_url: z.string().nullish(),
+    }),
+  ),
+  amendments_skipped: z.number(),
+  note: z.string(),
 });
 
 // Phase 7h (FR-PS-012): peer sets and valuation bands. Every percentile comes with its `n`.
@@ -1257,6 +1298,7 @@ export const parse = {
     valuationBands.parse(d) as ValuationBandsResponse,
   governanceHistory: (d: unknown): GovernanceHistoryResponse =>
     governanceHistory.parse(d) as GovernanceHistoryResponse,
+  insiderActivity: (d: unknown): InsiderActivity => insiderActivity.parse(d) as InsiderActivity,
   footnoteFacts: (d: unknown): FootnoteFactsResponse =>
     footnoteFacts.parse(d) as FootnoteFactsResponse,
   earningsQuality: (d: unknown): EarningsQualityResponse =>

@@ -39,7 +39,7 @@ Financials       companies ──< financial_facts        (raw XBRL, point-in-ti
                  companies ──< price_history
                  companies ──< corporate_actions
 
-Ownership        companies ──< insider_transactions
+Ownership        companies ──< insider_transactions (Form 4, one row per accession + line; ADR-0079)
                  companies ──< institutional_holdings
 
 AI output        companies ──< research_reports ──< research_sources

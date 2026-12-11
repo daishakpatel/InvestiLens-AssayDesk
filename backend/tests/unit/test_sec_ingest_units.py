@@ -105,10 +105,12 @@ def test_poller_counts_only_filings_ingest_would_store(monkeypatch: pytest.Monke
 
 
 def test_mock_source_lists_filings_and_facts() -> None:
-    # FR-EX-009: the NVDA fixtures cover every ingested form type.
+    # FR-EX-009: the NVDA fixtures cover every ingested form type (Form 4 and 4/A: ADR-0079).
     source = MockSecSource()
     filings = source.list_filings("0001045810")
     assert {f.form for f in filings} == {
+        "4",
+        "4/A",
         "10-K",
         "10-Q",
         "8-K",

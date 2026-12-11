@@ -97,3 +97,19 @@ test("empty: no proxy ingested says so", async ({ page }) => {
   await page.goto(tab);
   await expect(page.getByText(/Proxy statements ingested for \w+: 0\./)).toBeVisible();
 });
+
+test("insider trades: Form 4 sales, the 10b5-1 marker and the pre-scheduled note", async ({ page }) => {
+  // The demo seed reads the frozen NVIDIA Form 4s (ADR-0079); no mock.
+  await page.goto(tab);
+  const section = page.getByRole("region", { name: "Insider trades" });
+  await expect(section.getByText(/In the 12 months to .*: 2 insiders sold .* in 10 open-market sales/)).toBeVisible();
+  const table = section.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(15); // header + 14 transactions
+  await expect(table.getByText("10b5-1 plan").first()).toBeVisible();
+  await expect(table.getByRole("link", { name: /^Form 4 filed .* on EDGAR$/ }).first()).toHaveAttribute(
+    "href",
+    /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/1045810\//,
+  );
+  await expect(section.getByRole("note")).toContainText("may be pre-scheduled");
+  await expect(section.getByRole("note")).toContainText("1 amended Form 4 (4/A) is not read.");
+});
