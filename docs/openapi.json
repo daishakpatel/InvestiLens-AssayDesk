@@ -1281,6 +1281,372 @@
         "title": "DataFreshnessResponse",
         "type": "object"
       },
+      "DcfAssumptions": {
+        "description": "Ratios as decimals (0.09 = 9%).",
+        "properties": {
+          "discount_rate": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Discount Rate",
+            "type": "string"
+          },
+          "fcf_margin": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fcf Margin",
+            "type": "string"
+          },
+          "growth": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Growth",
+            "type": "string"
+          },
+          "terminal_growth": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Terminal Growth",
+            "type": "string"
+          }
+        },
+        "required": [
+          "growth",
+          "fcf_margin",
+          "discount_rate",
+          "terminal_growth"
+        ],
+        "title": "DcfAssumptions",
+        "type": "object"
+      },
+      "DcfGrid": {
+        "description": "Value per share with two assumptions moved around the chosen ones; null where the discount\nrate would not exceed terminal growth.",
+        "properties": {
+          "col_values": {
+            "items": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Col Values",
+            "type": "array"
+          },
+          "cols": {
+            "title": "Cols",
+            "type": "string"
+          },
+          "row_values": {
+            "items": {
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+              "type": "string"
+            },
+            "title": "Row Values",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "cols",
+          "row_values",
+          "col_values",
+          "values"
+        ],
+        "title": "DcfGrid",
+        "type": "object"
+      },
+      "DcfInput": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "source_id"
+        ],
+        "title": "DcfInput",
+        "type": "object"
+      },
+      "DcfResponse": {
+        "description": "A deterministic DCF and reverse DCF for one company (\u00a737.6, ADR-0080).",
+        "properties": {
+          "applicable": {
+            "title": "Applicable",
+            "type": "boolean"
+          },
+          "assumptions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DcfAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "default_notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Default Notes",
+            "type": "object"
+          },
+          "defaults": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DcfAssumptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enterprise_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enterprise Value"
+          },
+          "equity_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equity Value"
+          },
+          "implied_growth": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implied Growth"
+          },
+          "inputs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DcfInput"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "net_cash": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Cash"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Date"
+          },
+          "projection": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DcfYear"
+            },
+            "title": "Projection",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "sensitivity": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DcfGrid"
+            },
+            "title": "Sensitivity",
+            "type": "array"
+          },
+          "terminal_present_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal Present Value"
+          },
+          "terminal_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal Value"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "upside": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upside"
+          },
+          "value_per_share": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Per Share"
+          }
+        },
+        "required": [
+          "ticker",
+          "applicable",
+          "note"
+        ],
+        "title": "DcfResponse",
+        "type": "object"
+      },
+      "DcfYear": {
+        "properties": {
+          "free_cash_flow": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free Cash Flow",
+            "type": "string"
+          },
+          "present_value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Present Value",
+            "type": "string"
+          },
+          "revenue": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Revenue",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "revenue",
+          "free_cash_flow",
+          "present_value"
+        ],
+        "title": "DcfYear",
+        "type": "object"
+      },
       "DemoInfo": {
         "description": "Whether this deployment is the public demo, and how fresh its fixture data is.",
         "properties": {
@@ -11630,6 +11996,138 @@
         "summary": "Get Company",
         "tags": [
           "Company"
+        ]
+      }
+    },
+    "/api/v1/companies/{ticker}/dcf": {
+      "get": {
+        "description": "A five-year DCF from TTM figures as filed by the latest close, its reverse (the growth the\nprice implies) and two sensitivity grids (\u00a737.6, ADR-0080). Each assumption is a ratio as a\ndecimal; one left out takes its documented default. 422 when the discount rate does not\nexceed terminal growth.",
+        "operationId": "get_dcf_api_v1_companies__ticker__dcf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "growth",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1.0,
+                  "minimum": -0.5,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Growth"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fcf_margin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1.0,
+                  "minimum": -1.0,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fcf Margin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "discount_rate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 0.5,
+                  "minimum": 0.01,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Discount Rate"
+            }
+          },
+          {
+            "in": "query",
+            "name": "terminal_growth",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 0.1,
+                  "minimum": -0.05,
+                  "type": "number"
+                },
+                {
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Terminal Growth"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DcfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Dcf",
+        "tags": [
+          "Company",
+          "Valuation"
         ]
       }
     },

@@ -26,6 +26,7 @@ import type { FinancialSection } from "../../lib/metricCatalog";
 import { useFinancials, useMetricLineage, useMetricsCoverage, useValuation } from "../../lib/queries";
 import { useScrollToHash } from "../../lib/useScrollToHash";
 import type { MetricSeries, MetricsCoverageResponse } from "../../types";
+import { DcfModel } from "./DcfModel";
 
 type Period = "FY" | "Q" | "TTM";
 
@@ -45,7 +46,11 @@ const PERIODS: { value: Period; label: string; noun: string; missing: string }[]
   },
 ];
 
-const NAV = [...FINANCIAL_SECTIONS.map(({ id, title }) => ({ id, title })), { id: "valuation", title: "Valuation" }];
+const NAV = [
+  ...FINANCIAL_SECTIONS.map(({ id, title }) => ({ id, title })),
+  { id: "valuation", title: "Valuation" },
+  { id: "dcf", title: "DCF" },
+];
 // Sections clear the pinned controls row (md and up, where it is sticky) when jumped to.
 const ANCHOR = "md:scroll-mt-14";
 
@@ -304,6 +309,7 @@ export default function FinancialsTab() {
               />
             ))}
             <Valuation ticker={ticker} />
+            <DcfModel ticker={ticker} className={ANCHOR} />
           </div>
         </div>
       )}

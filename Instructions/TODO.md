@@ -234,7 +234,7 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       secret and the `DEMO_API_URL` variable (docs/deploy-demo.md). The DoD's "deliberately
       broken branch in the PR description" needs a PR. `[code]`
 - [x] **E2E is manual-only**: fixed 2026-12-09 (ADR-0078). `e2e.yml` runs on every push to
-      `develop`/`main` against the demo seed: the vertical slice, 93 behavioural tests + axe, and
+      `develop`/`main` against the demo seed: the vertical slice, 96 behavioural tests + axe, and
       36 screenshots against Linux baselines taken in the Playwright image. Fixed on the way:
       Financials overflowed 4 px at 360 px (valuation range labels), Filings 68 px (the
       filing-type control did not wrap); the tab spec still expected five tabs, the vertical
@@ -275,7 +275,12 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       shows them. 13F stays out: `/ownership` returns `[]` and its route redirects to overview.
       Not done: 4/A amendments (counted, not read), joint filers, the derivative table, a
       monthly chart in the UI (the API has the series). `[code]`
-- [ ] **DCF and scenario tools** (§37.6): nothing exists. `[code]`
+- [x] **DCF and scenario tools** (§37.6): done 2026-12-13 (ADR-0080). `/dcf` runs a deterministic
+      five-year DCF from cited TTM figures with editable growth, FCF margin, discount rate and
+      terminal growth (defaults: 3-year CAGR kept to 0–20%, TTM margin, fixed 9%, 2.5%), the
+      growth today's price implies, and two sensitivity grids; the Financials tab's DCF section
+      keeps a scenario in the URL. Banks get a reason. Not done: a discount rate from beta (no
+      risk-free or index data), saved scenarios, a multi-stage model. `[code]`
 - [x] **ROIC (annual) and revenue CAGR are still unpersisted**: done 2026-11-23 (ADR-0073):
       annual `effective_tax_rate`, `roic` and `revenue_cagr_3y` rows, inputs cited. `[code]`
 - [ ] **Consensus estimates** (§37.3, ADR-0047): "beat/miss vs Street" and surprise

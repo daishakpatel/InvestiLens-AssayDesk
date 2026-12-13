@@ -71,6 +71,11 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
   peer sets.
 - Valuation multiples use the latest stored figures. The research report's five-year average P/E
   and P/S are means of fiscal-year-end multiples over the years with a value (at least three).
+- The DCF (ADR-0080) is a deliberately simple five-year model: one revenue growth rate, a fixed
+  free cash flow margin and a Gordon terminal value, with no margin path, reinvestment or
+  dilution. Its default discount rate is a fixed 9% for every company, not derived from beta or a
+  risk-free rate, so it ignores each company's risk. Banks get no DCF. Scenarios live in the URL
+  and are not saved to an account.
 
 ## AI
 
@@ -117,7 +122,7 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
 - Earnings-call transcripts and Q&A analysis (ADR-0011).
 - Institutional ownership (13F): `/ownership` returns an empty list (ADR-0079).
 - Options data, short interest and intraday market data.
-- DCF and scenario tools, a screener, exports beyond browser print and CSV.
+- A screener, and exports beyond browser print and CSV.
 
 ## Known issues
 

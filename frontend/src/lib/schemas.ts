@@ -26,6 +26,7 @@ import type {
   FootnoteFactsResponse,
   GenerateBriefResponse,
   GovernanceHistoryResponse,
+  DcfResponse,
   InsiderActivity,
   GovernanceResponse,
   GuidanceResponse,
@@ -413,6 +414,47 @@ const insiderActivity = z.object({
     }),
   ),
   amendments_skipped: z.number(),
+  note: z.string(),
+});
+
+// §37.6 (ADR-0080): the DCF. Every figure is computed server-side in Decimal.
+const dcfAssumptions = z.object({
+  growth: decimal,
+  fcf_margin: decimal,
+  discount_rate: decimal,
+  terminal_growth: decimal,
+});
+const dcfResponse = z.object({
+  ticker: z.string(),
+  applicable: z.boolean(),
+  reason: z.string().nullish(),
+  price_date: z.string().nullish(),
+  price: decimal.nullish(),
+  basis: z.string().nullish(),
+  inputs: z.array(z.object({ name: z.string(), value: decimal, unit: z.string(), source_id: z.string() })),
+  defaults: dcfAssumptions.nullish(),
+  default_notes: z.record(z.string(), z.string()),
+  assumptions: dcfAssumptions.nullish(),
+  projection: z.array(
+    z.object({ year: z.number(), revenue: decimal, free_cash_flow: decimal, present_value: decimal }),
+  ),
+  terminal_value: decimal.nullish(),
+  terminal_present_value: decimal.nullish(),
+  enterprise_value: decimal.nullish(),
+  net_cash: decimal.nullish(),
+  equity_value: decimal.nullish(),
+  value_per_share: decimal.nullish(),
+  upside: decimal.nullish(),
+  implied_growth: decimal.nullish(),
+  sensitivity: z.array(
+    z.object({
+      rows: z.string(),
+      cols: z.string(),
+      row_values: z.array(decimal),
+      col_values: z.array(decimal),
+      values: z.array(z.array(decimal.nullable())),
+    }),
+  ),
   note: z.string(),
 });
 
@@ -1299,6 +1341,7 @@ export const parse = {
   governanceHistory: (d: unknown): GovernanceHistoryResponse =>
     governanceHistory.parse(d) as GovernanceHistoryResponse,
   insiderActivity: (d: unknown): InsiderActivity => insiderActivity.parse(d) as InsiderActivity,
+  dcf: (d: unknown): DcfResponse => dcfResponse.parse(d) as DcfResponse,
   footnoteFacts: (d: unknown): FootnoteFactsResponse =>
     footnoteFacts.parse(d) as FootnoteFactsResponse,
   earningsQuality: (d: unknown): EarningsQualityResponse =>

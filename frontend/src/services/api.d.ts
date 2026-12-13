@@ -443,6 +443,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/companies/{ticker}/dcf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dcf
+         * @description A five-year DCF from TTM figures as filed by the latest close, its reverse (the growth the
+         *     price implies) and two sensitivity grids (§37.6, ADR-0080). Each assumption is a ratio as a
+         *     decimal; one left out takes its documented default. 422 when the discount rate does not
+         *     exceed terminal growth.
+         */
+        get: operations["get_dcf_api_v1_companies__ticker__dcf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/companies/{ticker}/earnings": {
         parameters: {
             query?: never;
@@ -2078,6 +2101,119 @@ export interface components {
             sources: components["schemas"]["Freshness"][];
             /** Ticker */
             ticker: string;
+        };
+        /**
+         * DcfAssumptions
+         * @description Ratios as decimals (0.09 = 9%).
+         */
+        DcfAssumptions: {
+            /** Discount Rate */
+            discount_rate: string;
+            /** Fcf Margin */
+            fcf_margin: string;
+            /** Growth */
+            growth: string;
+            /** Terminal Growth */
+            terminal_growth: string;
+        };
+        /**
+         * DcfGrid
+         * @description Value per share with two assumptions moved around the chosen ones; null where the discount
+         *     rate would not exceed terminal growth.
+         */
+        DcfGrid: {
+            /** Col Values */
+            col_values: string[];
+            /** Cols */
+            cols: string;
+            /** Row Values */
+            row_values: string[];
+            /** Rows */
+            rows: string;
+            /** Values */
+            values: (string | null)[][];
+        };
+        /** DcfInput */
+        DcfInput: {
+            /** Name */
+            name: string;
+            /** Source Id */
+            source_id: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: string;
+        };
+        /**
+         * DcfResponse
+         * @description A deterministic DCF and reverse DCF for one company (§37.6, ADR-0080).
+         */
+        DcfResponse: {
+            /** Applicable */
+            applicable: boolean;
+            assumptions?: components["schemas"]["DcfAssumptions"] | null;
+            /** Basis */
+            basis?: string | null;
+            /**
+             * Default Notes
+             * @default {}
+             */
+            default_notes: {
+                [key: string]: string;
+            };
+            defaults?: components["schemas"]["DcfAssumptions"] | null;
+            /** Enterprise Value */
+            enterprise_value?: string | null;
+            /** Equity Value */
+            equity_value?: string | null;
+            /** Implied Growth */
+            implied_growth?: string | null;
+            /**
+             * Inputs
+             * @default []
+             */
+            inputs: components["schemas"]["DcfInput"][];
+            /** Net Cash */
+            net_cash?: string | null;
+            /** Note */
+            note: string;
+            /** Price */
+            price?: string | null;
+            /** Price Date */
+            price_date?: string | null;
+            /**
+             * Projection
+             * @default []
+             */
+            projection: components["schemas"]["DcfYear"][];
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Sensitivity
+             * @default []
+             */
+            sensitivity: components["schemas"]["DcfGrid"][];
+            /** Terminal Present Value */
+            terminal_present_value?: string | null;
+            /** Terminal Value */
+            terminal_value?: string | null;
+            /** Ticker */
+            ticker: string;
+            /** Upside */
+            upside?: string | null;
+            /** Value Per Share */
+            value_per_share?: string | null;
+        };
+        /** DcfYear */
+        DcfYear: {
+            /** Free Cash Flow */
+            free_cash_flow: string;
+            /** Present Value */
+            present_value: string;
+            /** Revenue */
+            revenue: string;
+            /** Year */
+            year: number;
         };
         /**
          * DemoInfo
@@ -5937,6 +6073,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dcf_api_v1_companies__ticker__dcf_get: {
+        parameters: {
+            query?: {
+                growth?: number | string | null;
+                fcf_margin?: number | string | null;
+                discount_rate?: number | string | null;
+                terminal_growth?: number | string | null;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DcfResponse"];
                 };
             };
             /** @description Validation Error */

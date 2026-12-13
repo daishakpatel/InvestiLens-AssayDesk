@@ -31,6 +31,8 @@ import type {
   EarningsQualityResponse,
   FootnoteFactsResponse,
   GovernanceHistoryResponse,
+  DcfAssumptions,
+  DcfResponse,
   InsiderActivity,
   GovernanceResponse,
   GuidanceResponse,
@@ -265,6 +267,20 @@ export function useGovernanceHistory(ticker: string): UseQueryResult<GovernanceH
     queryFn: async ({ signal }) => {
       const { data } = await apiRequest<unknown>(`/companies/${ticker}/governance/history`, { signal });
       return parse.governanceHistory(data);
+    },
+  });
+}
+
+/** The DCF at the given assumptions (ratios as decimal strings; one left out takes its default).
+ *  The previous result stays on screen while an edit recomputes, never across companies. */
+export function useDcf(ticker: string, assumptions: Partial<DcfAssumptions>): UseQueryResult<DcfResponse> {
+  return useQuery({
+    queryKey: ["dcf", ticker, assumptions],
+    staleTime: 5 * MINUTE,
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === ticker ? previous : undefined),
+    queryFn: async ({ signal }) => {
+      const { data } = await apiRequest<unknown>(`/companies/${ticker}/dcf`, { query: assumptions, signal });
+      return parse.dcf(data);
     },
   });
 }

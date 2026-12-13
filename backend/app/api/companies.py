@@ -23,6 +23,7 @@ from app.config import get_settings
 from app.db import get_db
 from app.filings import topics
 from app.filings.earnings import earnings_reactions
+from app.finance import dcf
 from app.finance.concept_map import load_concept_map
 from app.finance.metrics import NOT_APPLICABLE_SECTOR
 from app.finance.quarterly_builder import coverage_metrics
@@ -42,6 +43,11 @@ from app.schemas.company import (
     Company,
     CompanyResponse,
     CompanySearchResult,
+    DcfAssumptions,
+    DcfGrid,
+    DcfInput,
+    DcfResponse,
+    DcfYear,
     FinancialsResponse,
     InsiderActivity,
     MetricCoverage,
@@ -371,6 +377,96 @@ def get_prices(
         interval=interval,
         points=points,
         freshness=freshness_for(db, company_id=company.id, source="price"),
+    )
+
+
+DCF_NOTE = (
+    "A model, not a forecast: the value moves a lot with small changes in growth, margin and the "
+    "discount rate, as the sensitivity tables show. The inputs are filed figures; the assumptions "
+    "are yours."
+)
+_RATIO = Decimal("0.0001")
+# The assumptions' accepted ranges, as ratios (0.09 = 9%).
+_DCF_GROWTH = Query(None, ge=-0.5, le=1)
+_DCF_MARGIN = Query(None, ge=-1, le=1)
+_DCF_DISCOUNT = Query(None, ge=0.01, le=0.5)
+_DCF_TERMINAL = Query(None, ge=-0.05, le=0.1)
+
+
+@router.get("/{ticker}/dcf", response_model=DcfResponse, tags=["Valuation"])
+def get_dcf(
+    ticker: str,
+    growth: Decimal | None = _DCF_GROWTH,
+    fcf_margin: Decimal | None = _DCF_MARGIN,
+    discount_rate: Decimal | None = _DCF_DISCOUNT,
+    terminal_growth: Decimal | None = _DCF_TERMINAL,
+    db: Session = _DB,
+) -> DcfResponse:
+    """A five-year DCF from TTM figures as filed by the latest close, its reverse (the growth the
+    price implies) and two sensitivity grids (§37.6, ADR-0080). Each assumption is a ratio as a
+    decimal; one left out takes its documented default. 422 when the discount rate does not
+    exceed terminal growth."""
+    company = _resolve(db, ticker)
+    base = dcf.dcf_base(db, company)
+    if isinstance(base, str):
+        return DcfResponse(ticker=company.ticker, applicable=False, reason=base, note=DCF_NOTE)
+    d = base.defaults
+    chosen = dcf.Assumptions(
+        growth=d.growth if growth is None else growth,
+        fcf_margin=d.fcf_margin if fcf_margin is None else fcf_margin,
+        discount_rate=d.discount_rate if discount_rate is None else discount_rate,
+        terminal_growth=d.terminal_growth if terminal_growth is None else terminal_growth,
+    )
+    if chosen.discount_rate <= chosen.terminal_growth:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "discount_rate must be greater than terminal_growth",
+        )
+    args = (base.revenue, base.net_cash, base.shares)
+    v = dcf.value(*args, chosen)
+    cent = Decimal("0.01")
+    return DcfResponse(
+        ticker=company.ticker,
+        applicable=True,
+        price_date=base.price_date.isoformat(),
+        price=base.price,
+        basis=base.basis,
+        inputs=[DcfInput(**i.__dict__) for i in base.inputs],
+        defaults=DcfAssumptions(**d.__dict__),
+        default_notes=base.default_notes,
+        assumptions=DcfAssumptions(**chosen.__dict__),
+        projection=[
+            DcfYear(
+                year=y.year,
+                revenue=y.revenue.quantize(cent),
+                free_cash_flow=y.free_cash_flow.quantize(cent),
+                present_value=y.present_value.quantize(cent),
+            )
+            for y in v.years
+        ],
+        terminal_value=v.terminal_value.quantize(cent),
+        terminal_present_value=v.terminal_present_value.quantize(cent),
+        enterprise_value=v.enterprise_value.quantize(cent),
+        net_cash=base.net_cash,
+        equity_value=v.equity_value.quantize(cent),
+        value_per_share=v.value_per_share.quantize(cent),
+        upside=(v.value_per_share / base.price - 1).quantize(_RATIO),
+        implied_growth=dcf.implied_growth(*args, base.price, chosen),
+        sensitivity=[
+            DcfGrid(**g.__dict__)
+            for g in (
+                dcf.grid(
+                    *args,
+                    chosen,
+                    ("discount_rate", Decimal("0.01")),
+                    ("terminal_growth", Decimal("0.005")),
+                ),
+                dcf.grid(
+                    *args, chosen, ("growth", Decimal("0.02")), ("fcf_margin", Decimal("0.02"))
+                ),
+            )
+        ],
+        note=DCF_NOTE,
     )
 
 

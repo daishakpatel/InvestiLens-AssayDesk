@@ -206,6 +206,7 @@ test.describe("financials (§10.2-§10.8, §12)", () => {
       "Cash flow",
       "Balance sheet",
       "Valuation",
+      "DCF",
     ]);
     await expect(page.getByRole("radiogroup", { name: "Period" })).toHaveCount(1);
 

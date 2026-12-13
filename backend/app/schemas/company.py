@@ -160,3 +160,63 @@ class OwnershipHolding(BaseModel):
     shares: int | None = None
     value: Decimal | None = None
     change_shares: int | None = None
+
+
+class DcfAssumptions(BaseModel):
+    """Ratios as decimals (0.09 = 9%)."""
+
+    growth: Decimal  # annual revenue growth, years 1-5
+    fcf_margin: Decimal  # free cash flow / revenue
+    discount_rate: Decimal
+    terminal_growth: Decimal
+
+
+class DcfInput(BaseModel):
+    name: str
+    value: Decimal
+    unit: str
+    source_id: str  # resolves via /sources/{id}
+
+
+class DcfYear(BaseModel):
+    year: int
+    revenue: Decimal
+    free_cash_flow: Decimal
+    present_value: Decimal
+
+
+class DcfGrid(BaseModel):
+    """Value per share with two assumptions moved around the chosen ones; null where the discount
+    rate would not exceed terminal growth."""
+
+    rows: str
+    cols: str
+    row_values: list[Decimal]
+    col_values: list[Decimal]
+    values: list[list[Decimal | None]]
+
+
+class DcfResponse(BaseModel):
+    """A deterministic DCF and reverse DCF for one company (§37.6, ADR-0080)."""
+
+    ticker: str
+    applicable: bool
+    reason: str | None = None  # why there is no model, when `applicable` is false
+    price_date: str | None = None
+    price: Decimal | None = None
+    basis: str | None = None
+    inputs: list[DcfInput] = []
+    defaults: DcfAssumptions | None = None
+    default_notes: dict[str, str] = {}
+    assumptions: DcfAssumptions | None = None
+    projection: list[DcfYear] = []
+    terminal_value: Decimal | None = None
+    terminal_present_value: Decimal | None = None
+    enterprise_value: Decimal | None = None
+    net_cash: Decimal | None = None
+    equity_value: Decimal | None = None
+    value_per_share: Decimal | None = None
+    upside: Decimal | None = None  # value per share / price - 1
+    implied_growth: Decimal | None = None  # growth at which value per share = price
+    sensitivity: list[DcfGrid] = []
+    note: str
