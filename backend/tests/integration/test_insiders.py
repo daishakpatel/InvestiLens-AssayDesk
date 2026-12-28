@@ -1,5 +1,5 @@
-"""Form 4 ingestion and the insider activity API on the frozen NVIDIA Form 4s (§10.15,
-ADR-0079; ING-002 backfill window, ING-005 per-filing isolation)."""
+"""Form 4 ingestion, the insider activity API and chat answers on the frozen NVIDIA Form 4s
+(§10.15, ADR-0079, ADR-0081; ING-002 backfill window, ING-005 per-filing isolation, RAG-031)."""
 
 from __future__ import annotations
 
@@ -14,13 +14,18 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
+from app.chat.service import answer_question
+from app.citation.resolver import resolve_source
 from app.db import get_db
 from app.insiders.ingest import ingest_insiders
 from app.main import app
-from app.models import IngestionDeadLetter, InsiderFiling, InsiderTransaction
+from app.models import IngestionDeadLetter, InsiderFiling, InsiderTransaction, User
 from app.providers.sec.base import FilingRef
 from app.providers.sec.mock import MockSecSource
+from app.rag import retrieval as retrieval_mod
+from app.rag.pipeline import run_retrieval
 from app.repositories import companies as company_repo
+from tests.fakes import FakeLLM
 
 _TODAY = date(2026, 12, 10)
 
@@ -170,3 +175,56 @@ def test_a_company_without_form_4s_gets_the_note_and_nothing_else(client: TestCl
     assert body["window_end"] is None and body["sales"]["count"] == 0
     assert "pre-scheduled" in body["note"]
     assert client.get("/api/v1/companies/ZZZZ/insiders").status_code == 404
+
+
+# --- chat: insider questions answered from stored Form 4s (ADR-0081; RAG-030, RAG-031) ---------
+
+
+def test_an_insider_question_is_answered_from_stored_form_4s(
+    session: Session, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _boom(*_a: object, **_k: object) -> list:  # type: ignore[type-arg]
+        raise AssertionError("an insider question must not search documents")
+
+    monkeypatch.setattr(retrieval_mod, "vector_search_many", _boom)
+    monkeypatch.setattr(retrieval_mod, "keyword_search", _boom)
+    ingest_insiders(session, "NVDA", sec=MockSecSource(), today=_TODAY)
+
+    result = run_retrieval(session, question="Have insiders been selling the stock?", ticker="NVDA")
+    assert result.sufficient and result.structured_source_ids == ["insider:NVDA:2026-09-02"]
+    assert [t["tool"] for t in result.tool_trace] == ["get_insider_transactions"]
+
+    # The cited source is rebuilt from the ID alone, with the Governance tab's totals.
+    detail = resolve_source(session, "insider:NVDA:2026-09-02")
+    assert detail is not None and detail.deep_link and "type=4" in detail.deep_link
+    text = detail.text or ""
+    assert "from 2025-09-02 to 2026-09-02" in text
+    assert "10 open-market sales by 2 insiders" in text and "$417.38 million" in text
+    assert "$6.54 million of it under Rule 10b5-1 plans" in text
+    assert "no open-market purchases" in text and "pre-scheduled" in text
+    assert "4 other transactions" in text  # the grants, withholding and gift: listed, not totalled
+    assert client.get("/api/v1/sources/insider:NVDA:2026-09-02").status_code == 200
+    for unknown in ("insider:NVDA:2001-01-01", "insider:ZZZZ:2026-09-02"):
+        assert resolve_source(session, unknown) is None
+
+    # End to end: answered without the model, every sentence cited and verified.
+    user = User(email="insider@example.com", password_hash="x")  # noqa: S106  # test fixture
+    session.add(user)
+    session.flush()
+
+    class _NoModel(FakeLLM):
+        async def complete(self, *args: object, **kwargs: object) -> str:
+            raise AssertionError("stored Form 4 totals must not go to the model")
+
+    turn = answer_question(
+        session, company="NVDA", question="Did the CEO sell stock?", user_id=user.id, llm=_NoModel()
+    )
+    assert not turn.abstained and not turn.refused
+    assert "$417.38 million" in turn.answer
+    assert {c.source_id for c in turn.citations} == {"insider:NVDA:2026-09-02"}
+
+
+def test_an_insider_question_without_form_4s_abstains(session: Session) -> None:
+    result = run_retrieval(session, question="Are insiders buying?", ticker="AAPL")
+    assert not result.sufficient and result.abstain_reason == "no_insider_data"
+    assert result.structured_source_ids == []

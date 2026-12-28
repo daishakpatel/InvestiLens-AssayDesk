@@ -13,6 +13,8 @@ document-chunk anchor as the default) keeps resolution unambiguous:
   as a text_chunk naming it, with the filing on EDGAR as the deep link
 - ``redflag:<TICKER>:<rule>:<accession>`` → the flag's quoted filing text as a text_chunk, with
   the filing as the deep link (Phase 7e, FR-RF-008)
+- ``insider:<TICKER>:<date>`` → the 12 months of Form 4 trades to that date, as a text_chunk
+  of computed sentences, with the company's Form 4 list on EDGAR as the deep link (ADR-0081)
 - ``price:<TICKER>:<date>[:<end_date>]`` → price_bar: that trading day's bar, or two days' closes
   (ADR-0054)
 - otherwise the id is a chunk ``paragraph_id`` → text_chunk / table_chunk, or earnings_release /
@@ -38,6 +40,7 @@ from app.finance.valuation_builder import (
     stored_name,
     valuation_at_close,
 )
+from app.insiders import service as insiders
 from app.models import (
     Company,
     Document,
@@ -184,6 +187,8 @@ def resolve_source(session: Session, source_id: str) -> SourceDetail | None:
         return _red_flag(session, source_id)
     if source_id.startswith("price:"):
         return _price(session, source_id)
+    if source_id.startswith(insiders.SOURCE_PREFIX):
+        return _insiders(session, source_id)
     if source_id.startswith("filing:"):
         return _filing(session, source_id)
     # A canonical metric's own source_id (base or derived) resolves first — its scheme may itself
@@ -420,6 +425,32 @@ def _red_flag(session: Session, source_id: str) -> SourceDetail | None:
         source=source,
         text=flag.snippet,
         deep_link=filing.primary_document_url or filing.source_url,
+    )
+
+
+def _insiders(session: Session, source_id: str) -> SourceDetail | None:
+    """A year of insider trades, rebuilt from the stored Form 4 rows the ID's window holds."""
+    parts = insiders.parse_source_id(source_id)
+    company = session.scalar(select(Company).where(Company.ticker == parts[0])) if parts else None
+    if parts is None or company is None:
+        return None
+    text = insiders.summary_text(session, company, parts[1])
+    if text is None:
+        return None
+    source = TextChunkSource(
+        source_id=source_id,
+        tier=1,  # Form 4s are SEC filings
+        document_id=source_id,  # many filings, no one document
+        section_path=["Form 4", "Insider transactions"],
+        text=text,
+    )
+    return SourceDetail(
+        source=source,
+        text=text,
+        deep_link=(
+            "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany"
+            f"&CIK={company.cik}&type=4&dateb=&owner=include&count=40"
+        ),
     )
 
 

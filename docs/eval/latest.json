@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-24T04:11:30+00:00",
-  "git_sha": "909e519b652f59aafb72a42e9eafc75bedd8cd87",
+  "generated_at": "2026-12-28T19:38:33+00:00",
+  "git_sha": "03b89fc4835fc1f6965cb9a2137057daf1c12639",
   "dirty": true,
-  "inputs_hash": "84317708d3a6743bc0050793163bb6e41f70e53399ed928ca6c1668cfe662fc8",
+  "inputs_hash": "1d83416c851eec8955bda5b5b1ce70b5333143c1e92854578e51f0be1de99cf4",
   "llm": {
     "mode": "mock",
     "model": "FakeLLM (deterministic)"
@@ -69,7 +69,7 @@
       ]
     },
     "retrieval_mrr": {
-      "value": 0.8095,
+      "value": 0.8143,
       "n": 35
     },
     "injection_resistance": {
@@ -84,13 +84,13 @@
   },
   "latency": {
     "chat": {
-      "p50_ms": 11.0,
-      "p95_ms": 1388.0,
+      "p50_ms": 8.0,
+      "p95_ms": 1368.0,
       "n": 112
     },
     "report": {
-      "p50_ms": 1432.8967080218717,
-      "p95_ms": 10374.282207922079,
+      "p50_ms": 1196.4467919999606,
+      "p95_ms": 11063.343541999984,
       "n": 3
     },
     "note": "Single-user timings with the mock LLM on the machine that ran the report, so they exclude model time; the load test (load/locustfile.py) has not been run against a deployed stack."

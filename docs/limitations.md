@@ -25,7 +25,9 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
   are counted but not read, so a corrected trade shows as first filed. Only the first reporting
   owner and the non-derivative table are read: a joint filing names one person, and option grants
   and exercises reported in the derivative table are not shown. Form 4s filed before the 2023
-  10b5-1 checkbox leave the plan flag unknown.
+  10b5-1 checkbox leave the plan flag unknown. Chat answers insider questions for the same
+  12 months as the Governance tab, even when a question asks about another period or one person
+  (ADR-0081).
 
 ## Coverage
 

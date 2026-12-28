@@ -289,8 +289,10 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 - [ ] **Report analytics** (§10.3–10.7): revenue waterfall, seasonality, segment/geo mix
       (dimensional XBRL), margin bridge, valuation percentile bands. `[notes]`
 - [ ] **RAG / AI**: semantic cache (RAG-050); cheap-model intent classifier and query rewriter;
-      `get_filing_diff` and `get_insider_transactions` tools; conversation-aware rewrite;
-      true incremental token streaming. `[code]` / `[notes]`
+      `get_filing_diff` tool; conversation-aware rewrite; true incremental token streaming.
+      `get_insider_transactions` done 2026-12-28 (ADR-0081): insider questions answer from
+      stored Form 4s, cited `insider:<TICKER>:<end>`, always the tab's latest 12 months (no
+      `days`/per-insider argument yet). `[code]` / `[notes]`
 - [ ] **Citations**: numeric auto-repair (reject-only today); NLI / LLM-judge entailment. `[notes]`
 - [ ] **Documents**: PDF parsing (DP-005); iXBRL cross-check not wired into the pipeline;
       anomaly identity/YoY checks not wired; no endpoint for full in-app filing text. `[code]` / `[notes]`

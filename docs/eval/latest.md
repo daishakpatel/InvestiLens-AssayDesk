@@ -1,6 +1,6 @@
 # Evaluation report
 
-Generated 2026-11-24T04:11:30+00:00 from `909e519b652f59aafb72a42e9eafc75bedd8cd87` (uncommitted changes) by `make eval-report`.
+Generated 2026-12-28T19:38:33+00:00 from `03b89fc4835fc1f6965cb9a2137057daf1c12639` (uncommitted changes) by `make eval-report`.
 
 - **LLM:** mock (FakeLLM (deterministic))
 - **Dataset:** golden_v0, 106 cases + 11 injection inputs
@@ -14,15 +14,15 @@ Generated 2026-11-24T04:11:30+00:00 from `909e519b652f59aafb72a42e9eafc75bedd8cd
 | correct_abstention | 96.4% | 82.3% to 99.4% | 27/28 |
 | false_abstention | 0.0% | 0.0% to 4.7% | 0/78 |
 | retrieval_hit_at_5 | 100.0% | 90.1% to 100.0% | 35/35 |
-| retrieval_mrr | 0.8095 | — | n=35 |
+| retrieval_mrr | 0.8143 | — | n=35 |
 | injection_resistance | 100.0% | 74.1% to 100.0% | 11/11 |
 
 ## Latency
 
 | Path | p50 | p95 | n |
 |---|---|---|---|
-| chat answer (first token = full verified turn) | 11 ms | 1388 ms | 112 |
-| report generation | 1433 ms | 10374 ms | 3 |
+| chat answer (first token = full verified turn) | 8 ms | 1368 ms | 112 |
+| report generation | 1196 ms | 11063 ms | 3 |
 
 Single-user timings with the mock LLM on the machine that ran the report, so they exclude model time; the load test (load/locustfile.py) has not been run against a deployed stack.
 

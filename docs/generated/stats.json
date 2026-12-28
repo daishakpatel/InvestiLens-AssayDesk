@@ -1,19 +1,19 @@
 {
   "generated_by": "make stats",
   "tests": {
-    "backend": 914,
+    "backend": 919,
     "frontend": 148,
     "e2e": 97,
-    "total": 1159
+    "total": 1164
   },
   "endpoints": 97,
-  "adrs": 80,
+  "adrs": 81,
   "seed_companies": 3,
   "loc": {
-    "backend_app": 33871,
-    "backend_tests": 18239,
+    "backend_app": 34038,
+    "backend_tests": 18324,
     "frontend_src": 27588,
-    "e2e": 2855,
+    "e2e": 2859,
     "scripts": 3035
   }
 }

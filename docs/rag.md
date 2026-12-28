@@ -152,8 +152,10 @@ Typed, read-only, company-scoped tools, each returning a dict with `source_ids`:
 `get_company_info`, `get_financial_metric`, `get_metric_series`, `calculate_growth` (delegates to
 the deterministic finance layer — the LLM never computes), `get_recent_news`, `get_stock_history`.
 `ToolRunner` enforces the per-question call budget (`rag_max_tool_calls`), detects loops (same
-tool+args ≥ 3×), and logs every call with latency. P2 tools (`get_filing_diff`,
-`get_insider_transactions`, `compare_companies`) are deferred.
+tool+args ≥ 3×), and logs every call with latency. `compare_companies` backs the comparison
+page (§37.1). `get_insider_transactions` answers insider-trading questions from stored Form 4s,
+routed before price questions and cited as `insider:<TICKER>:<window end>` (ADR-0081). The P2
+`get_filing_diff` tool is deferred.
 
 ## Prompt-injection defense (`injection.py`, RAG-040)
 

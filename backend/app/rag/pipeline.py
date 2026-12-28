@@ -159,6 +159,49 @@ def _structured_answer(
     return blocks, source_ids, trace
 
 
+# Form 4 trading by the company's own people (ADR-0081): filings hold none of it, so document search
+# could only miss. "Insider" or "Form 4" is enough; otherwise a person, a trading verb and shares or
+# stock must all appear, in any order ("buyback" is not "buy").
+_INSIDER_WORD = re.compile(r"\binsiders?\b|\bform 4s?\b", re.IGNORECASE)
+_INSIDER_PARTS = [
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\b(who|executives?|officers?|directors?|ceo|cfo|founders?|management)\b",
+        r"\b(b(ought|uy(ing|s)?)|s(old|ell(ing|s)?)|purchas(e[ds]?|ing))\b",
+        r"\b(shares?|stock)\b",
+    )
+]
+
+
+def is_insider_question(question: str) -> bool:
+    return bool(_INSIDER_WORD.search(question)) or all(p.search(question) for p in _INSIDER_PARTS)
+
+
+def _insider_answer(
+    session: Session, company: Company, question: str, rewritten: RewrittenQuery
+) -> tuple[RetrievalResult, float]:
+    """The stored Form 4 trades of the 12 months to the latest one, cited as `insider:T:DATE`."""
+    runner = ToolRunner(session, max_calls=1)
+    found = runner.call("get_insider_transactions", ticker=company.ticker)
+    source_ids: list[str] = found["source_ids"]
+    blocks = [f"[insiders] {found['text']} (source_id={source_ids[0]})"] if source_ids else []
+    assembled = assemble_context(
+        intent=Intent.FINANCIAL_METRIC, evidence=[], structured_blocks=blocks
+    )
+    result = RetrievalResult(
+        question=question,
+        intent=Intent.FINANCIAL_METRIC,
+        rewritten=rewritten,
+        evidence=[],
+        structured_source_ids=source_ids,
+        assembled_context=assembled.context_block,
+        sufficient=bool(source_ids),
+        abstain_reason=None if source_ids else "no_insider_data",
+        tool_trace=[{"tool": c.name, "latency_ms": c.latency_ms} for c in runner.log],
+    )
+    return result, 1.0 if source_ids else 0.0
+
+
 def _price_answer(
     session: Session, company: Company, question: str, rewritten: RewrittenQuery
 ) -> tuple[RetrievalResult, float]:
@@ -301,6 +344,11 @@ def _run_retrieval(
 
     fiscal_years = fiscal_repo.get_fiscal_years(session, company_id=company.id)
     rewritten = rewrite_query(question, intent=intent, available_fiscal_years=fiscal_years)
+
+    # Insider trading is answered from stored Form 4s (ADR-0081); before prices, since "at what
+    # price did insiders sell?" is about the trades.
+    if is_insider_question(question):
+        return _log(*_insider_answer(session, company, question, rewritten))
 
     # A stock-price question is answered from stored daily bars (ADR-0054).
     if is_price_question(question):

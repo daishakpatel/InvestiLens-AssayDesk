@@ -21,6 +21,7 @@ from app.billing.budget import check_budget
 from app.billing.cost import estimate_cost
 from app.chat.suggestions import suggest
 from app.citation.evidence import EvidenceItem
+from app.citation.extract import _SENTENCE_SPLIT
 from app.citation.markdown import plain_text as _plain_text
 from app.citation.pipeline import verify_text
 from app.citation.resolver import resolve_source
@@ -130,7 +131,13 @@ def _evidence_set(session: Session, result: RetrievalResult) -> list[EvidenceIte
 
 def _structured_answer_text(evidence: list[EvidenceItem]) -> str:
     # Deterministic: the metric value straight from financial_metrics, each cited (exact match).
-    return " ".join(f"{item.text} [SOURCE:{item.source_id}]." for item in evidence if item.text)
+    # Every sentence carries the citation, as the verifier checks one sentence at a time.
+    return " ".join(
+        f"{sentence.rstrip('.')} [SOURCE:{item.source_id}]."
+        for item in evidence
+        if item.text
+        for sentence in _SENTENCE_SPLIT.split(item.text.strip())
+    )
 
 
 def _synthesize(

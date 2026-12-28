@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
 from app.finance import metrics as fin
+from app.insiders import service as insiders
 from app.repositories import companies as company_repo
 from app.repositories import metrics as metric_repo
 from app.repositories import news as news_repo
@@ -183,6 +184,25 @@ def get_stock_history(session: Session, ticker: str, start: date, end: date) -> 
     }
 
 
+def get_insider_transactions(session: Session, ticker: str) -> dict[str, Any]:
+    """Open-market Form 4 trades in the 12 months to the latest stored one (§10.15, ADR-0081).
+
+    The Governance tab's window, so a chat answer and the tab show the same totals; every sum is
+    computed in `app.insiders`. The spec's `days` argument is left out: one fixed window keeps the
+    citation ID (`insider:<TICKER>:<end>`) rebuildable from the ID alone.
+    """
+    c = _company_or_raise(session, ticker)
+    end = insiders.latest_trade_date(session, c.id)
+    text = insiders.summary_text(session, c, end) if end else None
+    if end is None or text is None:
+        return {"window_end": None, "text": None, "source_ids": []}
+    return {
+        "window_end": end.isoformat(),
+        "text": text,
+        "source_ids": [insiders.source_id(c.ticker, end)],
+    }
+
+
 def compare_companies(
     session: Session,
     tickers: list[str],
@@ -224,6 +244,7 @@ _REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
     "calculate_growth": calculate_growth,
     "get_recent_news": get_recent_news,
     "get_stock_history": get_stock_history,
+    "get_insider_transactions": get_insider_transactions,
     "compare_companies": compare_companies,
 }
 
@@ -280,6 +301,7 @@ __all__ = [
     "compare_companies",
     "get_company_info",
     "get_financial_metric",
+    "get_insider_transactions",
     "get_metric_series",
     "get_recent_news",
     "get_stock_history",
