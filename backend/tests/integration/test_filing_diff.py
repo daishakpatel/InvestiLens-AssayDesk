@@ -20,6 +20,8 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.alerts.dispatch import check_and_dispatch
+from app.chat.service import answer_question
+from app.citation.resolver import resolve_source
 from app.config import get_settings
 from app.db import get_db
 from app.filings.service import change_statuses, diff_filings
@@ -35,6 +37,8 @@ from app.models import (
     PriceHistory,
     User,
 )
+from app.rag import retrieval as retrieval_mod
+from app.rag.pipeline import run_retrieval
 from app.research.report import _annotate_risk_changes
 from app.schemas.research import Risk
 from tests.fakes import FakeLLM
@@ -395,3 +399,97 @@ def test_diff_service_reports_caption_detection(session: Session) -> None:
     """§37.4: without raw documents the diff degrades to guessed captions and says so."""
     _company, filings = _seed(session)
     assert diff_filings(session, filings[-1], filings[-2]).caption_detection == "heuristic"
+
+
+# --- chat: "what changed?" answered from the diff (ADR-0082; RAG-030, RAG-031) -----------------
+
+
+def test_a_what_changed_question_is_answered_from_the_diff(
+    client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _boom(*_a: object, **_k: object) -> list:  # type: ignore[type-arg]
+        raise AssertionError("a filing-diff question must not search passages")
+
+    monkeypatch.setattr(retrieval_mod, "vector_search_many", _boom)
+    monkeypatch.setattr(retrieval_mod, "keyword_search", _boom)
+    _company, filings = _seed(session)
+    latest, previous = filings[-1], filings[-2]
+    sid = f"filingdiff:DIF:{latest.accession_number}:{previous.accession_number}"
+
+    result = run_retrieval(session, question="What new risk factors were added?", ticker="DIF")
+    assert result.sufficient and result.structured_source_ids == [sid]
+    assert [t["tool"] for t in result.tool_trace] == ["get_filing_diff"]
+
+    # The citation is rebuilt from the two accession numbers, in the Filings page's words.
+    detail = resolve_source(session, sid)
+    assert detail is not None
+    text = detail.text or ""
+    assert text.startswith(
+        "DIF's 10-K filed 2026-01-30 has 1 new risk factor, 1 removed, 1 reworded and 2 unchanged "
+        "since the 10-K filed 2025-01-30."
+    )
+    assert "New risk factors: \u201cExport controls may restrict our sales\u201d." in text
+    assert "Removed risk factors: \u201cOur debt could limit us\u201d." in text
+    assert "Most rewritten: \u201cWe depend on suppliers\u201d." in text
+    assert "inferred from the text" in text  # no raw filing here: captions were guessed
+    assert client.get(f"{_P}/sources/{sid}").status_code == 200
+    swapped = f"filingdiff:AAPL:{latest.accession_number}:{previous.accession_number}"
+    assert resolve_source(session, swapped) is None  # the ticker must own both filings
+
+    # End to end: no model, every sentence cited by the one diff ID.
+    user = User(email="diff-chat@example.com", password_hash="x")  # noqa: S106  # test fixture
+    session.add(user)
+    session.flush()
+
+    class _NoModel(FakeLLM):
+        async def complete(self, *args: object, **kwargs: object) -> str:
+            raise AssertionError("a filing diff must not go to the model")
+
+    turn = answer_question(
+        session,
+        company="DIF",
+        question="What changed in the latest 10-K?",
+        user_id=user.id,
+        llm=_NoModel(),
+    )
+    assert not turn.abstained and not turn.refused
+    assert "Export controls may restrict our sales" in turn.answer
+    assert {c.source_id for c in turn.citations} == {sid}
+
+    # No 10-Q pair: nothing to diff, so it abstains rather than answer from the 10-Ks.
+    quarterly = run_retrieval(session, question="What changed since last quarter?", ticker="DIF")
+    assert not quarterly.sufficient and quarterly.abstain_reason == "no_filing_pair"
+
+
+def test_a_diff_is_cached_until_either_filing_is_reparsed(session: Session) -> None:
+    """ADR-0082: the same deterministic diff is served from memory, and new chunks invalidate it."""
+    _company, filings = _seed(session)
+    latest, previous = filings[-1], filings[-2]
+    first = diff_filings(session, latest, previous)
+    assert diff_filings(session, latest, previous) is first
+
+    chunk = session.scalars(
+        select(DocumentChunk).where(DocumentChunk.document_id == latest.document_id)
+    ).first()
+    assert chunk is not None
+    session.add(
+        DocumentChunk(
+            document_id=latest.document_id,
+            company_id=latest.company_id,
+            chunk_index=99,
+            chunk_type="text",
+            text="Tariffs may raise our costs.\n\nNew duties apply to imported parts this year.",
+            section="Item 1A. Risk Factors",
+            section_path=["Item 1A"],
+            paragraph_id=f"{latest.document_id}_1A_99",
+            char_start=0,
+            char_end=10,
+            tier=1,
+            filing_type="10-K",
+            parser_version=PARSER_VERSION,
+        )
+    )
+    session.flush()
+    again = diff_filings(session, latest, previous)
+    assert again is not first
+    assert any(i.new and i.new.heading == "Tariffs may raise our costs." for i in again.items)

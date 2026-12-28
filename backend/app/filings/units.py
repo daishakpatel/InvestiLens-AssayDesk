@@ -28,7 +28,15 @@ _BODY_OPENER = re.compile(
     r"such|any|while|although|since|recently|also|there|see|refer)\b",
     re.I,
 )
-_NOISE = re.compile(r"^(table of conten\w*|risk factors?( summary)?)$", re.I)  # page furniture
+# Page furniture: running heads, bare "Part I" lines, page numbers and footers such as "Apple Inc. |
+# 2026 Form 10-K | 7". Short and capitalized, they would otherwise pass for sub-headings and split a
+# risk factor in two, and a footer's page number changes every year.
+_NOISE = re.compile(
+    r"^(table of conten\w*|risk factors?( summary)?|part [ivx]+|(page )?\d+|"
+    r"item \d+[a-z]?\.?( risk factors)?|"
+    r".{0,40}\b\d{4} form 10-?[kq]\b[\s|]*\d+)$",
+    re.I,
+)
 
 _WORD = re.compile(r"\w+")
 _DIGIT = re.compile(r"\d")

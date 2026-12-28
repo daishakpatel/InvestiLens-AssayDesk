@@ -65,6 +65,28 @@ def test_risk_factors_are_rebuilt_across_chunks_with_source_ids() -> None:
     assert all(u.kind == "risk_factor" for u in units)
 
 
+def test_page_furniture_does_not_split_a_risk_factor() -> None:
+    """§37.4: running heads, "Part I" lines and page footers (as Apple, Mastercard and Microsoft
+    set them) are dropped, not read as sub-headings that cut a risk factor in two."""
+    furniture = [
+        "Apple Inc. | 2026 Form 10-K | 7",
+        "MASTERCARD 2024 FORM 10-K 33",
+        "Part I",
+        "Item 1A",
+        "ITEM 1A. RISK FACTORS",
+        "12",
+    ]
+    text = "We depend on suppliers.\n\n" + "\n\n".join(f"{_BODY}\n\n{f}" for f in furniture)
+    units = build_units([_chunk(0, text), _chunk(1, "Competition could hurt us.\n\n" + _BODY)])
+
+    assert [u.heading for u in units] == ["We depend on suppliers.", "Competition could hurt us."]
+    assert not any(f in units[0].text for f in furniture)
+    # Body text that merely names the form is kept.
+    line = "See Item 7 of our Form 10-K 2024"
+    kept = build_units([_chunk(0, f"We depend on suppliers.\n\n{_BODY}\n\n{line}\n\n{_BODY}")])
+    assert any(line in u.text for u in kept)
+
+
 def test_emphasis_separates_a_caption_from_a_one_sentence_body_paragraph() -> None:
     """§37.4: styling from the raw filing stops body text being reported as a new risk factor."""
     html = "<div><b>We depend on suppliers.</b></div><div>One sentence of plain body text.</div>"

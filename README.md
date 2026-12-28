@@ -77,7 +77,7 @@ make up && make seed                   # Postgres, Redis, API, workers, frontend
 
 `make check` runs lint, types, tests and the docs-consistency gate.
 <!-- generated:stats -->
-919 backend and 148 frontend test functions, 97 Playwright tests, 97 API operations and 81 ADRs ([generated](docs/generated/stats.json)).
+922 backend and 148 frontend test functions, 97 Playwright tests, 97 API operations and 82 ADRs ([generated](docs/generated/stats.json)).
 <!-- /generated:stats -->
 
 ## Limits and method

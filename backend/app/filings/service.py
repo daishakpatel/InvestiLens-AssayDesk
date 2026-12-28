@@ -1,6 +1,8 @@
 """Filing-diff orchestration over the DB (§37.4): load chunks, diff, and derive risk statuses.
 
-The diff is recomputed on demand (well under a second for two 10-Ks); nothing is persisted.
+Nothing is persisted. A deterministic diff (no adjudicator) is kept in a small per-process cache,
+keyed by both filings' chunks, so a re-parse is never served a stale diff (ADR-0082): a pair of
+10-Ks takes 0.3-3.4 s, and a chat answer needs the same diff twice (the tool, then its citation).
 """
 
 from __future__ import annotations
@@ -8,12 +10,15 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import threading
 import time
-from collections.abc import Collection, Sequence
+from collections import Counter, OrderedDict
+from collections.abc import Collection, Hashable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Literal
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.billing.cost import estimate_cost
@@ -29,7 +34,7 @@ from app.filings.diff import (
 from app.filings.units import Unit, build_units, emphasized_text
 from app.ingestion.documents.chunker import PARSER_VERSION
 from app.ingestion.documents.tokens import estimate_tokens
-from app.models import Filing
+from app.models import DocumentChunk, Filing
 from app.providers import get_embedding_client
 from app.providers.base import EmbeddingClient, LLMClient, LLMMessage
 from app.rag.injection import wrap_untrusted
@@ -200,6 +205,54 @@ def diff_filings(
     same note in two 10-Ks (FR-FN-010); None compares the whole filings, as before.
     """
     settings = settings or get_settings()
+    if adjudicate is not None:  # an LLM's verdicts are not repeatable: never cached
+        return _diff(session, filing, against, adjudicate, settings, scope)
+    key = (
+        filing.id,
+        against.id,
+        tuple(sorted(scope)) if scope is not None else None,
+        settings.diff_similarity,
+        settings.diff_match_threshold,
+        settings.diff_borderline_threshold,
+        _chunk_signature(session, filing.document_id, against.document_id),
+    )
+    with _CACHE_LOCK:
+        if key in _CACHE:
+            _CACHE.move_to_end(key)
+            return _CACHE[key]
+    result = _diff(session, filing, against, None, settings, scope)
+    with _CACHE_LOCK:
+        _CACHE[key] = result
+        while len(_CACHE) > _CACHE_SIZE:
+            _CACHE.popitem(last=False)
+    return result
+
+
+# shortcut: per process, so each API worker computes a diff once; upgrade to Redis (ADR-0072's
+# cache) if cold misses across workers start to matter.
+_CACHE: OrderedDict[Hashable, FilingDiff] = OrderedDict()
+_CACHE_LOCK = threading.Lock()
+_CACHE_SIZE = 16  # a diff holds both filings' text: a few MB for a bank's 10-K
+
+
+def _chunk_signature(session: Session, *document_ids: int) -> tuple[int, int | None]:
+    """Changes whenever either filing is re-parsed (its chunks are replaced)."""
+    count, newest = session.execute(
+        select(func.count(), func.max(DocumentChunk.id)).where(
+            DocumentChunk.document_id.in_(document_ids)
+        )
+    ).one()
+    return int(count), newest
+
+
+def _diff(
+    session: Session,
+    filing: Filing,
+    against: Filing,
+    adjudicate: Adjudicator | None,
+    settings: Settings,
+    scope: Collection[str] | None,
+) -> FilingDiff:
     similarity = (
         embedding_similarity(get_embedding_client())
         if settings.diff_similarity == "embedding"
@@ -265,3 +318,81 @@ def change_statuses(
                     # A chunk straddling two units keeps the first unit's status (document order).
                     statuses.setdefault(source_id, item.status)
     return {sid: statuses[sid] for sid in source_ids if sid in statuses}
+
+
+# --- chat answers (RAG-031 get_filing_diff, ADR-0082) ----------------------------------------
+
+SOURCE_PREFIX = "filingdiff:"
+_LISTED = 5  # headings named per status in a chat answer
+_MOST_REWRITTEN = 3
+
+
+def source_id(ticker: str, filing: Filing, against: Filing) -> str:
+    """The citation ID of what changed in `filing` since `against` (backend-issued, CIT-001)."""
+    return f"{SOURCE_PREFIX}{ticker.upper()}:{filing.accession_number}:{against.accession_number}"
+
+
+def parse_source_id(value: str) -> tuple[str, str, str] | None:
+    """(ticker, accession, baseline accession) of a `filingdiff:` ID, or None."""
+    parts = value.removeprefix(SOURCE_PREFIX).split(":")
+    if not value.startswith(SOURCE_PREFIX) or len(parts) != 3 or not all(parts):
+        return None
+    return parts[0], parts[1], parts[2]
+
+
+def _counts_text(counts: Counter[str], noun: str) -> str:
+    """The Filings page's sentence (frontend `summarizeDiff`): the noun on the first count only."""
+    nonzero = [
+        (n, label) for label in ("new", "removed", "reworded", "unchanged") if (n := counts[label])
+    ]
+    shown = [f"{n} {label}" for n, label in nonzero]
+    shown[0] += f" {noun}" if nonzero[0][0] == 1 else f" {noun}s"
+    return shown[0] if len(shown) == 1 else f"{', '.join(shown[:-1])} and {shown[-1]}"
+
+
+def _unit(item: DiffItem) -> Unit:
+    unit = item.new or item.old
+    assert unit is not None  # noqa: S101 - a diff item always has at least one side
+    return unit
+
+
+def _headings(items: Sequence[DiffItem], total: int) -> str:
+    """Up to `_LISTED` headings, then how many more the Filings page shows (`total` counts the
+    untitled ones too, so the list always adds up to the count)."""
+    names = [f"\u201c{_unit(i).heading.rstrip('.')}\u201d" for i in items[:_LISTED]]
+    more = total - len(names)
+    return "; ".join(names) + (f"; and {more} more" if more > 0 else "")
+
+
+def summary_text(session: Session, filing: Filing, against: Filing, *, ticker: str) -> str | None:
+    """Plain sentences on what changed in `filing` since `against`, every count from the
+    deterministic diff; None when either filing has no parsed text to compare."""
+    diff = diff_filings(session, filing, against)
+    items = diff.items
+    if not any(i.new for i in items) or not any(i.old for i in items):
+        return None
+    risks = [i for i in items if _unit(i).kind == "risk_factor"]
+    shown, noun = (risks, "risk factor") if risks else (items, "passage")
+    since = f"the {against.filing_type} filed {against.filing_date}"
+    parts = [
+        f"{ticker}'s {filing.filing_type} filed {filing.filing_date} has "
+        f"{_counts_text(Counter(i.status for i in shown), noun)} since {since}."
+    ]
+    # An untitled unit is a section's opening text, named after the section: nothing to list.
+    titled = [i for i in shown if _unit(i).heading != _unit(i).section]
+    for status, label in (("new", "New"), ("removed", "Removed")):
+        listed = [i for i in titled if i.status == status]
+        if listed:
+            total = sum(i.status == status for i in shown)
+            parts.append(f"{label} {noun}s: {_headings(listed, total)}.")
+    rewritten = sorted(
+        (i for i in titled if i.status == "reworded"), key=lambda i: i.similarity or 0.0
+    )[:_MOST_REWRITTEN]
+    if rewritten:
+        parts.append(f"Most rewritten: {_headings(rewritten, len(rewritten))}.")
+    if risks and diff.caption_detection == "heuristic":
+        parts.append(
+            "Risk-factor captions were inferred from the text, not the filing's formatting, so "
+            "some may be split or merged differently."
+        )
+    return " ".join(parts)

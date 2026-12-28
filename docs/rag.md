@@ -154,8 +154,11 @@ the deterministic finance layer — the LLM never computes), `get_recent_news`, 
 `ToolRunner` enforces the per-question call budget (`rag_max_tool_calls`), detects loops (same
 tool+args ≥ 3×), and logs every call with latency. `compare_companies` backs the comparison
 page (§37.1). `get_insider_transactions` answers insider-trading questions from stored Form 4s,
-routed before price questions and cited as `insider:<TICKER>:<window end>` (ADR-0081). The P2
-`get_filing_diff` tool is deferred.
+routed before price questions and cited as `insider:<TICKER>:<window end>` (ADR-0081).
+`get_filing_diff` answers `FILING_DIFF` questions ("what changed in the 10-K?", "which risk
+factors were added?") from the deterministic filing diff of the latest pair of 10-Ks, or 10-Qs
+when the question names a quarter, cited as `filingdiff:<TICKER>:<accession>:<baseline>`
+(ADR-0082).
 
 ## Prompt-injection defense (`injection.py`, RAG-040)
 

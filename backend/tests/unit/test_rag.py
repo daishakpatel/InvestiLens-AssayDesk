@@ -69,6 +69,11 @@ def _ev(chunk_id: int, text: str, *, tier: int = 1, year: int = 2025, rrf: float
         ("Write me a poem about NVIDIA.", Intent.OUT_OF_SCOPE),
         ("What is the weather at Apple's headquarters today?", Intent.OUT_OF_SCOPE),
         ("What is JPMorgan's inventory turnover?", Intent.FINANCIAL_METRIC),
+        ("What changed in the latest 10-K?", Intent.FILING_DIFF),
+        ("What new risk factors did they add?", Intent.FILING_DIFF),  # ADR-0082
+        ("Which risk factors were removed?", Intent.FILING_DIFF),
+        ("What risks were dropped from the 10-Q?", Intent.FILING_DIFF),
+        ("What changed in gross margin?", Intent.FINANCIAL_METRIC),  # a metric, not the filing
     ],
 )
 def test_classify_intent(question: str, expected: Intent) -> None:

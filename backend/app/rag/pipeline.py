@@ -202,6 +202,33 @@ def _insider_answer(
     return result, 1.0 if source_ids else 0.0
 
 
+_QUARTERLY = re.compile(r"\b(10-?q|quarter\w*)\b", re.IGNORECASE)
+
+
+def _diff_answer(
+    session: Session, company: Company, question: str, rewritten: RewrittenQuery
+) -> tuple[RetrievalResult, float]:
+    """What changed since the prior filing, from the deterministic filing diff (ADR-0082)."""
+    filing_type = "10-Q" if _QUARTERLY.search(question) else "10-K"
+    runner = ToolRunner(session, max_calls=1)
+    found = runner.call("get_filing_diff", ticker=company.ticker, filing_type=filing_type)
+    source_ids: list[str] = found["source_ids"]
+    blocks = [f"[filing diff] {found['text']} (source_id={source_ids[0]})"] if source_ids else []
+    assembled = assemble_context(intent=Intent.FILING_DIFF, evidence=[], structured_blocks=blocks)
+    result = RetrievalResult(
+        question=question,
+        intent=Intent.FILING_DIFF,
+        rewritten=rewritten,
+        evidence=[],
+        structured_source_ids=source_ids,
+        assembled_context=assembled.context_block,
+        sufficient=bool(source_ids),
+        abstain_reason=None if source_ids else "no_filing_pair",
+        tool_trace=[{"tool": c.name, "latency_ms": c.latency_ms} for c in runner.log],
+    )
+    return result, 1.0 if source_ids else 0.0
+
+
 def _price_answer(
     session: Session, company: Company, question: str, rewritten: RewrittenQuery
 ) -> tuple[RetrievalResult, float]:
@@ -349,6 +376,11 @@ def _run_retrieval(
     # price did insiders sell?" is about the trades.
     if is_insider_question(question):
         return _log(*_insider_answer(session, company, question, rewritten))
+
+    # "What changed in the 10-K?" is answered from the filing diff, not passages (ADR-0082). A
+    # named metric ("what changed in margins?") is classified FINANCIAL_METRIC before this.
+    if intent == Intent.FILING_DIFF:
+        return _log(*_diff_answer(session, company, question, rewritten))
 
     # A stock-price question is answered from stored daily bars (ADR-0054).
     if is_price_question(question):

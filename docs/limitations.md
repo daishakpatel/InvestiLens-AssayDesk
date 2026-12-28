@@ -28,6 +28,10 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
   10b5-1 checkbox leave the plan flag unknown. Chat answers insider questions for the same
   12 months as the Governance tab, even when a question asks about another period or one person
   (ADR-0081).
+- Chat answers "what changed?" from the latest two 10-Ks (or 10-Qs, when the question names a
+  quarter), never an older pair (ADR-0082). The diff matches risk factors by wording, so one that
+  was heavily rewritten and renamed can show as one removed and one new, and a group label such as
+  "Legal and Regulatory Risks" can be counted as a risk factor.
 
 ## Coverage
 

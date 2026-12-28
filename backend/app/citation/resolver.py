@@ -13,6 +13,9 @@ document-chunk anchor as the default) keeps resolution unambiguous:
   as a text_chunk naming it, with the filing on EDGAR as the deep link
 - ``redflag:<TICKER>:<rule>:<accession>`` → the flag's quoted filing text as a text_chunk, with
   the filing as the deep link (Phase 7e, FR-RF-008)
+- ``filingdiff:<TICKER>:<accession>:<baseline accession>`` → what changed between two filings
+  of one type, as a text_chunk of sentences from the deterministic diff, with the newer filing on
+  EDGAR as the deep link (ADR-0082)
 - ``insider:<TICKER>:<date>`` → the 12 months of Form 4 trades to that date, as a text_chunk
   of computed sentences, with the company's Form 4 list on EDGAR as the deep link (ADR-0081)
 - ``price:<TICKER>:<date>[:<end_date>]`` → price_bar: that trading day's bar, or two days' closes
@@ -30,6 +33,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.filings import service as filing_diff
 from app.finance.display import describe_metric, format_price
 from app.finance.metrics import MULTIPLE, average, cagr, yoy_growth
 from app.finance.valuation_builder import (
@@ -52,6 +56,7 @@ from app.models import (
     PriceHistory,
 )
 from app.redflags import taxonomy
+from app.repositories import filings as filing_repo
 from app.repositories import red_flags as red_flag_repo
 from app.schemas.citations import SourceDetail
 from app.schemas.sources import (
@@ -189,6 +194,8 @@ def resolve_source(session: Session, source_id: str) -> SourceDetail | None:
         return _price(session, source_id)
     if source_id.startswith(insiders.SOURCE_PREFIX):
         return _insiders(session, source_id)
+    if source_id.startswith(filing_diff.SOURCE_PREFIX):
+        return _filing_diff(session, source_id)
     if source_id.startswith("filing:"):
         return _filing(session, source_id)
     # A canonical metric's own source_id (base or derived) resolves first — its scheme may itself
@@ -451,6 +458,35 @@ def _insiders(session: Session, source_id: str) -> SourceDetail | None:
             "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany"
             f"&CIK={company.cik}&type=4&dateb=&owner=include&count=40"
         ),
+    )
+
+
+def _filing_diff(session: Session, source_id: str) -> SourceDetail | None:
+    """What changed between the two filings the ID names, rebuilt from the diff (cached)."""
+    parts = filing_diff.parse_source_id(source_id)
+    if parts is None:
+        return None
+    ticker, accession, baseline = parts
+    filing = filing_repo.get_by_accession(session, accession)
+    against = filing_repo.get_by_accession(session, baseline)
+    company = session.scalar(select(Company).where(Company.ticker == ticker))
+    if filing is None or against is None or company is None:
+        return None
+    same = {(f.company_id, f.filing_type) for f in (filing, against)}
+    if same != {(company.id, filing.filing_type)}:  # one company, one form, as the diff requires
+        return None
+    text = filing_diff.summary_text(session, filing, against, ticker=company.ticker)
+    if text is None:
+        return None
+    source = TextChunkSource(
+        source_id=source_id,
+        tier=1,
+        document_id=str(filing.document_id),
+        section_path=[filing.filing_type, f"Changes since {against.filing_date}"],
+        text=text,
+    )
+    return SourceDetail(
+        source=source, text=text, deep_link=filing.primary_document_url or filing.source_url
     )
 
 

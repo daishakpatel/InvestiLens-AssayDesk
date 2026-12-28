@@ -50,7 +50,10 @@ _RULES: list[tuple[Intent, re.Pattern[str], str]] = [
         Intent.FILING_DIFF,
         re.compile(
             r"\b(what changed|changed .* (10-?k|10-?q|filing)|diff(erence)? "
-            r"between .* (filing|10-?k|10-?q))\b",
+            r"between .* (filing|10-?k|10-?q)|"
+            # "new risk factors", "which risks were removed?" (ADR-0082)
+            r"(new|added|removed|dropped) risk( factor)?s?|"
+            r"risk( factor)?s? (were |was |been )?(added|removed|dropped))\b",
             re.IGNORECASE,
         ),
         "diff",

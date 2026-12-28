@@ -24,6 +24,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import Settings, get_settings
+from app.filings import service as filing_diff
 from app.finance import metrics as fin
 from app.insiders import service as insiders
 from app.repositories import companies as company_repo
@@ -203,6 +204,25 @@ def get_insider_transactions(session: Session, ticker: str) -> dict[str, Any]:
     }
 
 
+def get_filing_diff(session: Session, ticker: str, filing_type: str = "10-K") -> dict[str, Any]:
+    """What changed in the latest parsed filing of a type since the one before it (§37.4,
+    ADR-0082): last year's 10-K or last quarter's 10-Q, the Filings page's default pair.
+
+    Deterministic (no adjudicating model). The spec's `period_a`/`period_b` are left out: the
+    latest pair is what "what changed?" asks about, and the citation ID names both filings.
+    """
+    c = _company_or_raise(session, ticker)
+    pair = filing_diff.latest_pair(session, company_id=c.id, filing_type=filing_type)
+    text = filing_diff.summary_text(session, *pair, ticker=c.ticker) if pair else None
+    if pair is None or text is None:
+        return {"filing_type": filing_type, "text": None, "source_ids": []}
+    return {
+        "filing_type": filing_type,
+        "text": text,
+        "source_ids": [filing_diff.source_id(c.ticker, *pair)],
+    }
+
+
 def compare_companies(
     session: Session,
     tickers: list[str],
@@ -245,6 +265,7 @@ _REGISTRY: dict[str, Callable[..., dict[str, Any]]] = {
     "get_recent_news": get_recent_news,
     "get_stock_history": get_stock_history,
     "get_insider_transactions": get_insider_transactions,
+    "get_filing_diff": get_filing_diff,
     "compare_companies": compare_companies,
 }
 
@@ -300,6 +321,7 @@ __all__ = [
     "calculate_growth",
     "compare_companies",
     "get_company_info",
+    "get_filing_diff",
     "get_financial_metric",
     "get_insider_transactions",
     "get_metric_series",
