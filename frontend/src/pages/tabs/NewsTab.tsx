@@ -11,7 +11,7 @@ import { AsyncContent } from "../../components/ui/States";
 import { formatDate } from "../../lib/format";
 import { NO_FILTERS, activeFilterCount, filterNews, groupByDay, toStories } from "../../lib/newsFeed";
 import type { NewsFilters, Story } from "../../lib/newsFeed";
-import { useNews } from "../../lib/queries";
+import { useNewsFeed } from "../../lib/queries";
 import { EXTERNAL_LINK, safeHttpUrl } from "../../lib/safeUrl";
 import type { NewsItem } from "../../types";
 
@@ -168,9 +168,22 @@ function Filters({
  *  folded into one entry. Headlines only (LGL-004). */
 export default function NewsTab() {
   const { ticker = "" } = useParams();
-  const news = useNews(ticker);
+  const news = useNewsFeed(ticker);
   const [filters, setFilters] = useState<NewsFilters>(NO_FILTERS);
   const items = news.data?.items ?? [];
+  // Filters apply to what is loaded, so older news stays one click away even when none matches.
+  const older = news.hasNextPage && (
+    <div className="border-t border-border/60 pt-4">
+      <Button size="sm" disabled={news.isFetchingNextPage} onClick={() => void news.fetchNextPage()}>
+        {news.isFetchingNextPage ? "Loading older news…" : "Show older news"}
+      </Button>
+      {news.isFetchNextPageError && (
+        <p role="alert" className="mt-2 text-caption text-negative">
+          Older news could not be loaded. Try again.
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <div className="max-w-[720px]">
@@ -188,12 +201,15 @@ export default function NewsTab() {
             const days = groupByDay(toStories(filterNews(data.items, filters)));
             if (days.length === 0) {
               return (
-                <div role="status" className="space-y-3 py-8 text-sm text-muted">
-                  <p>No news matches these filters.</p>
-                  <Button size="sm" onClick={() => setFilters(NO_FILTERS)}>
-                    Clear filters
-                  </Button>
-                </div>
+                <>
+                  <div role="status" className="space-y-3 py-8 text-sm text-muted">
+                    <p>No news matches these filters.</p>
+                    <Button size="sm" onClick={() => setFilters(NO_FILTERS)}>
+                      Clear filters
+                    </Button>
+                  </div>
+                  {older}
+                </>
               );
             }
             return (
@@ -208,11 +224,7 @@ export default function NewsTab() {
                     </ul>
                   </section>
                 ))}
-                {data.next_cursor && (
-                  <p className="border-t border-border/60 pt-4 text-caption text-subtle">
-                    Showing the {data.items.length} most recent items.
-                  </p>
-                )}
+                {older}
               </>
             );
           }}

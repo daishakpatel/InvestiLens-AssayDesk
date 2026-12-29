@@ -1,7 +1,7 @@
 // React Query hooks over the typed API client. Each query validates its payload with Zod
 // (schemas.ts) before it reaches a component, so a malformed response fails fast and visibly.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { UseInfiniteQueryResult, UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
 import { apiRequest } from "./apiClient";
 import { parse } from "./schemas";
@@ -426,6 +426,32 @@ export function useNews(ticker: string): UseQueryResult<NewsResponse> {
       });
       return parse.news(data);
     },
+  });
+}
+
+/** The News tab's feed, a page at a time (keyset cursor, ADR-0016): every loaded page flattened
+ *  into one response, so folding stories and filtering see all of it. The first page is the same
+ *  request `useNews` makes. */
+export function useNewsFeed(ticker: string): UseInfiniteQueryResult<NewsResponse> {
+  return useInfiniteQuery({
+    queryKey: ["news-feed", ticker],
+    staleTime: 5 * MINUTE,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await apiRequest<unknown>(`/companies/${ticker}/news`, {
+        query: pageParam ? { limit: 25, cursor: pageParam } : { limit: 25 },
+        signal,
+      });
+      return parse.news(data);
+    },
+    getNextPageParam: (last) => last.next_cursor ?? null,
+    // Later pages add their items and carry the cursor on; the header fields come from the first.
+    select: ({ pages }) =>
+      pages.reduce((all, page) => ({
+        ...all,
+        items: [...all.items, ...page.items],
+        next_cursor: page.next_cursor ?? null,
+      })),
   });
 }
 

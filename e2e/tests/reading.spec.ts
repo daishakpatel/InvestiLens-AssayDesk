@@ -279,20 +279,29 @@ test.describe("desktop", () => {
       cluster_id: null,
       ...extra,
     });
+    const freshness = { as_of: "2026-10-01T22:00:00+00:00", source: "news", freshness_status: "fresh" };
+    // Two pages: the second is served only for the first page's cursor (ADR-0016 keyset paging).
     await page.route("**/companies/NVDA/news?*", (route) =>
       route.fulfill({
-        json: {
-          ticker: "NVDA",
-          next_cursor: null,
-          freshness: { as_of: "2026-10-01T22:00:00+00:00", source: "news", freshness_status: "fresh" },
-          items: [
-            item("1", { url: "javascript:alert(1)", title: "Unsafe link headline" }),
-            item("2", { cluster_id: "evt_a", title: "Lead story" }),
-            item("3", { cluster_id: "evt_a", tier: 5, publisher: "Other Blog", title: "Same event, blog" }),
-            item("4", { cluster_id: "evt_a", tier: 4, publisher: "Finance Daily", title: "Same event, daily" }),
-            item("5", { published_at: "2026-09-20T15:00:00+00:00", category: "Product", title: "Older story" }),
-          ],
-        },
+        json: new URL(route.request().url()).searchParams.get("cursor") === "page-2"
+          ? {
+              ticker: "NVDA",
+              next_cursor: null,
+              freshness,
+              items: [item("6", { published_at: "2026-09-18T15:00:00+00:00", title: "Oldest story" })],
+            }
+          : {
+              ticker: "NVDA",
+              next_cursor: "page-2",
+              freshness,
+              items: [
+                item("1", { url: "javascript:alert(1)", title: "Unsafe link headline" }),
+                item("2", { cluster_id: "evt_a", title: "Lead story" }),
+                item("3", { cluster_id: "evt_a", tier: 5, publisher: "Other Blog", title: "Same event, blog" }),
+                item("4", { cluster_id: "evt_a", tier: 4, publisher: "Finance Daily", title: "Same event, daily" }),
+                item("5", { published_at: "2026-09-20T15:00:00+00:00", category: "Product", title: "Older story" }),
+              ],
+            },
       }),
     );
     await page.goto(`${company}/news`);
@@ -323,6 +332,13 @@ test.describe("desktop", () => {
     await expect(page.getByText("Lead story")).toHaveCount(0);
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(page.getByText("Lead story")).toBeVisible();
+
+    // Older news loads below, under its own day, until there is none left.
+    await expect(page.getByText("Oldest story")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show older news" }).click();
+    await expect(page.getByText("Oldest story")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Sep 22, 2026", "Sep 20, 2026", "Sep 18, 2026"]);
+    await expect(page.getByRole("button", { name: "Show older news" })).toHaveCount(0);
   });
 
   test("the assistant: opens anywhere, survives tab changes, cites, declines honestly (FR-030)", async ({
