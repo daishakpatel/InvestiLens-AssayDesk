@@ -9,7 +9,6 @@ dead-letter isolation (ING-004/005).
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -45,14 +44,21 @@ class NewsCounts:
     clustering: str = "embedded"
 
 
-def _default_embed_fn() -> EmbedFn:
-    """Embed titles with the configured EmbeddingClient (sync wrapper over the async client)."""
+NEWS_EMBED_PURPOSE = "news_embedding"
+
+
+def _default_embed_fn(session: Session) -> EmbedFn:
+    """Embed titles with the configured EmbeddingClient, each call's spend logged (EMB-002)."""
+    from app.embeddings.pipeline import embed_logged
     from app.providers import get_embedding_client
 
     client = get_embedding_client()
 
     def embed(titles: list[str]) -> list[list[float]]:
-        return [list(v) for v in asyncio.run(client.embed(titles, input_type="query"))]
+        vectors, _ = embed_logged(
+            session, client, titles, input_type="query", purpose=NEWS_EMBED_PURPOSE
+        )
+        return vectors
 
     return embed
 
@@ -68,7 +74,7 @@ def ingest_news(
     """Ingest news for one company. Records an ingestion run; failures are isolated."""
     settings = get_settings()
     source = source or get_news_source()
-    embed_fn = embed_fn or _default_embed_fn()
+    embed_fn = embed_fn or _default_embed_fn(session)
     today = today or datetime.now(UTC).date()
     counts = NewsCounts()
     run = start_run(session, source=NEWS_SOURCE, company_id=company.id)

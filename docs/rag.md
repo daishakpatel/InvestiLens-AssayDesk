@@ -34,7 +34,8 @@ questions asked in the app meanwhile.
 `app/embeddings/pipeline.py::embed_pending` reads chunks missing a vector for the active model,
 embeds them in batches, and writes vectors back with their model + dim. **Every batch is logged to
 `llm_calls`** (`purpose = "embedding"`) with token count, cost, and latency — the same cost table
-used for chat completions, so embedding spend is tracked project-wide. Token counts come from
+used for chat completions, so embedding spend is tracked project-wide. Query, headline and
+filing-diff embeddings log through the same helper, `embed_logged` (ADR-0083). Token counts come from
 Voyage's reported usage when available, else the project `~4 chars/token` estimator (cost column
 only; no financial output depends on it). Run: `cd backend && uv run python ../scripts/embed_chunks.py`.
 

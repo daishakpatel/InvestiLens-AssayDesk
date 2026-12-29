@@ -14,13 +14,13 @@ only touches rows that were actually staged, so a crash mid-backfill never loses
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.embeddings.pipeline import EMBED_PURPOSE, embed_logged
 from app.providers.base import EmbeddingClient
 from app.repositories import embeddings as embed_repo
 from app.utils.logging import get_logger, log_event
@@ -34,10 +34,6 @@ class ReembedCounts:
     swapped: int = 0
 
 
-def _embed_sync(client: EmbeddingClient, texts: list[str]) -> list[list[float]]:
-    return [list(v) for v in asyncio.run(client.embed(texts, input_type="document"))]
-
-
 def stage_all(session: Session, *, client: EmbeddingClient, batch_size: int | None = None) -> int:
     """Embed all un-staged chunks under `client`'s model into `embedding_new`. Returns count."""
     batch_size = batch_size or get_settings().embedding_batch_size
@@ -47,7 +43,9 @@ def stage_all(session: Session, *, client: EmbeddingClient, batch_size: int | No
         if not batch:
             break
         ids = [cid for cid, _ in batch]
-        vectors = _embed_sync(client, [txt for _, txt in batch])
+        vectors, _ = embed_logged(
+            session, client, [txt for _, txt in batch], input_type="document", purpose=EMBED_PURPOSE
+        )
         staged += embed_repo.stage_embeddings(session, list(zip(ids, vectors, strict=True)))
     return staged
 

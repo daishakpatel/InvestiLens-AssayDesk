@@ -188,10 +188,15 @@ def test_word_diff_reconstructs_both_texts() -> None:
 
 
 def test_embedding_similarity_seam() -> None:
-    """§37.4 embedding similarity: identical text scores 1, via the EmbeddingClient interface."""
-    matrix = embedding_similarity(MockEmbeddingClient())(["same text", "other"], ["same text"])
+    """§37.4 embedding similarity: identical text scores 1, via the EmbeddingClient interface; the
+    call's spend is recorded (EMB-002)."""
+    session = MagicMock()
+    similarity = embedding_similarity(MockEmbeddingClient(), session)
+    matrix = similarity(["same text", "other"], ["same text"])
     assert abs(matrix[0][0] - 1.0) < 1e-6
     assert matrix[1][0] < 0.99
+    (call,) = session.add.call_args_list
+    assert call.args[0].purpose == "filing_diff_embedding" and call.args[0].cost_usd > 0
 
 
 class _BoolLLM(LLMClient):

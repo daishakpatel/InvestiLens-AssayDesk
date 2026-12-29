@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.ingestion.news import ingest_news
 from app.ingestion.sec import ingest_company
-from app.models import Company, Document, IngestionRun, News
+from app.models import Company, Document, IngestionRun, LlmCall, News
 from app.providers.news.base import NewsArticle, NewsSource
 from app.providers.sec.mock import MockSecSource
 from app.rag import tools
@@ -194,3 +194,13 @@ def test_reingest_is_idempotent(session: Session, nvda: Company) -> None:
         select(func.count()).select_from(News).where(News.company_id == nvda.id)
     )
     assert first == second == 3  # exact dup shares content_hash -> 3 distinct rows
+
+
+def test_headline_embeddings_are_logged_with_their_cost(session: Session, nvda: Company) -> None:
+    """EMB-002: the embedding call that groups headlines is paid for, so it is in `llm_calls`."""
+    ingest_news(session, nvda, source=_StubNewsSource())  # the configured (mock) embedder
+    (call,) = session.scalars(select(LlmCall).where(LlmCall.purpose == "news_embedding"))
+    assert call.model and call.status == "success"
+    assert call.input_tokens is not None and call.input_tokens > 0
+    # A few headlines cost far under $0.0001, which is what `Money` stores (ADR-0083).
+    assert call.cost_usd is not None and call.cost_usd >= 0

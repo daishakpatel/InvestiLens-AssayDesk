@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.billing.cost import estimate_cost
 from app.config import Settings, get_settings
+from app.embeddings.pipeline import embed_logged
 from app.filings.diff import (
     Adjudicator,
     ChangeStatus,
@@ -73,11 +74,14 @@ class FilingDiff:
     caption_detection: CaptionDetection
 
 
-def embedding_similarity(client: EmbeddingClient) -> Similarity:
-    """Cosine similarity of unit embeddings (the "embedding similarity" of §37.4)."""
+def embedding_similarity(client: EmbeddingClient, session: Session) -> Similarity:
+    """Cosine similarity of unit embeddings (the "embedding similarity" of §37.4), each call's
+    spend logged (EMB-002)."""
 
     def similarity(old: Sequence[str], new: Sequence[str]) -> list[list[float]]:
-        vectors = [list(v) for v in asyncio.run(client.embed([*old, *new]))]
+        vectors, _ = embed_logged(
+            session, client, [*old, *new], input_type="document", purpose="filing_diff_embedding"
+        )
         norms = [math.sqrt(sum(x * x for x in v)) for v in vectors]
 
         def cosine(i: int, j: int) -> float:
@@ -254,7 +258,7 @@ def _diff(
     scope: Collection[str] | None,
 ) -> FilingDiff:
     similarity = (
-        embedding_similarity(get_embedding_client())
+        embedding_similarity(get_embedding_client(), session)
         if settings.diff_similarity == "embedding"
         else lexical_similarity
     )

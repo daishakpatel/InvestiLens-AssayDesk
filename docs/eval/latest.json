@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-28T20:32:49+00:00",
-  "git_sha": "0c7a701a2bb8b67e47b2d33219bd69d6efba3a5c",
+  "generated_at": "2026-12-29T18:22:20+00:00",
+  "git_sha": "1cdcfecd91386a07605395a4c0d0decfa73eaa6c",
   "dirty": true,
-  "inputs_hash": "36d95ec7a09e2315627708864404e2911b9fc194aaa74e613e7cae443a9f1379",
+  "inputs_hash": "c8214ac632a87f7a131600621024fc01345a229c58c4969820be32e84e96233a",
   "llm": {
     "mode": "mock",
     "model": "FakeLLM (deterministic)"
@@ -84,13 +84,13 @@
   },
   "latency": {
     "chat": {
-      "p50_ms": 14.0,
-      "p95_ms": 1504.0,
+      "p50_ms": 10.0,
+      "p95_ms": 1123.0,
       "n": 112
     },
     "report": {
-      "p50_ms": 1598.1876670002748,
-      "p95_ms": 14967.187833000025,
+      "p50_ms": 1209.036959000514,
+      "p95_ms": 14064.512749995629,
       "n": 3
     },
     "note": "Single-user timings with the mock LLM on the machine that ran the report, so they exclude model time; the load test (load/locustfile.py) has not been run against a deployed stack."

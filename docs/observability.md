@@ -96,7 +96,12 @@ Every LLM call in the system logs to `llm_calls` (tokens, cost, latency, prompt 
 status) through exactly three choke points: `app/chat/service.py` (purpose=`chat`),
 `app/embeddings/pipeline.py` (purpose=`embedding`), and `app/research/generator.py`
 (purpose=`report_section`, logs **both** the initial attempt and the one repair retry).
-Later features log under their own purpose; comparison commentary (`comparison_commentary`,
+Every embedding call goes through `app/embeddings/pipeline.py::embed_logged` (ADR-0083), under
+`embedding` (passages, re-embedding), `query_embedding` (a chat question's rewrites, only on a
+cache miss), `news_embedding` (headlines grouped into events) or `filing_diff_embedding` (the
+opt-in embedding similarity of the filing diff). `cost_usd` is `Money` (4 decimal places), so a
+call under $0.00005 is stored as $0; its tokens are kept, and `llm_cost_usd_total` gets the exact
+amount. Later features log under their own purpose; comparison commentary (`comparison_commentary`,
 against the requesting user) logged nothing until ADR-0071, so its spend never reached the AI
 budget. Query rewriting, reranking, and news categorization are rule-based/deterministic (ADR-0003,
 ADR-0014) — they never call an LLM, so there is nothing to log for them.

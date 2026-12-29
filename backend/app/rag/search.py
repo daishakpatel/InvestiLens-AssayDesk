@@ -12,7 +12,6 @@ query rewriting, and orchestration are Phase 2c and deliberately not here.
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -24,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.cache import cache
 from app.config import get_settings
+from app.embeddings.pipeline import embed_logged
 from app.models import DocumentChunk
 from app.providers import get_embedding_client
 from app.providers.base import EmbeddingClient
@@ -51,9 +51,17 @@ def _scope_filters(scope: SearchScope | None) -> list[ColumnElement[bool]]:
     return out
 
 
-def _query_vector(query: str, client: EmbeddingClient) -> list[float]:
-    vectors = asyncio.run(client.embed([query], input_type="query"))  # RAG-010: query input type
-    return [float(x) for x in vectors[0]]
+QUERY_EMBED_PURPOSE = "query_embedding"
+
+
+def _query_vectors(
+    session: Session, client: EmbeddingClient, texts: list[str]
+) -> list[list[float]]:
+    """RAG-010 query-type vectors, the call's spend logged (EMB-002)."""
+    vectors, _ = embed_logged(
+        session, client, texts, input_type="query", purpose=QUERY_EMBED_PURPOSE
+    )
+    return [[float(x) for x in vector] for vector in vectors]
 
 
 def vector_search(
@@ -70,7 +78,7 @@ def vector_search(
     client = client or get_embedding_client()
     return vector_search_by_vector(
         session,
-        vector=_query_vector(query, client),
+        vector=_query_vectors(session, client, [query])[0],
         company_id=company_id,
         limit=limit,
         ef_search=ef_search,
@@ -92,9 +100,8 @@ def vector_search_many(
     client = get_embedding_client()
     texts = list(queries)
 
-    def embed(indices: list[int]) -> list[list[float]]:
-        vectors = asyncio.run(client.embed([texts[i] for i in indices], input_type="query"))
-        return [[float(x) for x in vector] for vector in vectors]  # RAG-010: query input type
+    def embed(indices: list[int]) -> list[list[float]]:  # only cache misses reach the provider
+        return _query_vectors(session, client, [texts[i] for i in indices])
 
     # A question's embedding never changes for a given model: suggested and repeated questions
     # skip the provider round trip, about 320 ms of retrieval's 660 ms (ADR-0072).

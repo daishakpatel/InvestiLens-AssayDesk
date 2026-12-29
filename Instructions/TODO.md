@@ -298,8 +298,9 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 - [ ] **Citations**: numeric auto-repair (reject-only today); NLI / LLM-judge entailment. `[notes]`
 - [ ] **Documents**: PDF parsing (DP-005); iXBRL cross-check not wired into the pipeline;
       anomaly identity/YoY checks not wired; no endpoint for full in-app filing text. `[code]` / `[notes]`
-- [ ] **News**: tab shows 25 items with no paging; categorizer is rule-based; no sentiment
-      (spec marks it optional). `[notes]`
+- [ ] **News**: categorizer is rule-based; no sentiment (spec marks it optional). Paging done
+      2026-12-28: the tab loads 25 items at a time with "Show older news" (the API's keyset
+      cursor, ADR-0016); filters still apply only to what is loaded. `[notes]`
 - [x] Filing diff is recomputed per request, not cached: done 2026-12-28 (ADR-0082). A
       deterministic diff is cached per process (16 pairs), keyed by both filings' chunks; JPM's
       10-K pair drops from 3.4 s to ~3 ms on a repeat. Page footers, running heads and "Part I"
@@ -407,8 +408,11 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
 - [ ] The Celery Beat schedule and the full daily pipeline. `[notes]`
 - [ ] Light theme screen by screen; real print preview; no toast system. `[notes]`
 - [ ] `app/tasks/` wrappers are mostly 0% covered. `[notes]`
-- [ ] News headline embeddings (news clustering) are not written to `llm_calls`, so their spend
-      is not counted; ~1,700 headlines for seven companies is under a cent (2026-11-25). `[code]`
+- [x] News headline embeddings (news clustering) are not written to `llm_calls`, so their spend
+      is not counted: done 2026-12-29 (ADR-0083). Every embedding call now logs through
+      `embed_logged`: headlines (`news_embedding`), chat query vectors on a cache miss
+      (`query_embedding`, also unlogged before), re-embedding and the opt-in embedding diff.
+      `cost_usd` keeps 4 decimals, so single small calls read $0 there; tokens are kept. `[code]`
 
 ## 5. Housekeeping
 

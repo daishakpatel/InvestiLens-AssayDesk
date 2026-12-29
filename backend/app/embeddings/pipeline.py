@@ -54,6 +54,31 @@ def _embed_sync(client: EmbeddingClient, texts: list[str], *, input_type: str) -
     return [list(v) for v in asyncio.run(client.embed(texts, input_type=input_type))]
 
 
+def embed_logged(
+    session: Session,
+    client: EmbeddingClient,
+    texts: list[str],
+    *,
+    input_type: str,
+    purpose: str,
+) -> tuple[list[list[float]], int]:
+    """Embed `texts` and record the call's tokens and cost in `llm_calls` (EMB-002), so every
+    embedding a feature pays for counts toward spend. Returns (vectors, tokens)."""
+    started = time.monotonic()
+    vectors = _embed_sync(client, texts, input_type=input_type)
+    tokens = _resolve_tokens(client, texts)
+    llm_repo.record_call(
+        session,
+        purpose=purpose,
+        model=client.model_name,
+        input_tokens=tokens,
+        latency_ms=int((time.monotonic() - started) * 1000),
+        cost_usd=_cost(tokens),
+        status="success",
+    )
+    return vectors, tokens
+
+
 def embed_pending(
     session: Session,
     *,
@@ -82,22 +107,13 @@ def embed_pending(
         texts = [txt for _, txt in batch]
 
         started = time.monotonic()
-        vectors = _embed_sync(client, texts, input_type="document")
+        vectors, tokens = embed_logged(
+            session, client, texts, input_type="document", purpose=EMBED_PURPOSE
+        )
         latency_ms = int((time.monotonic() - started) * 1000)
-
-        tokens = _resolve_tokens(client, texts)
         cost = _cost(tokens)
         embed_repo.update_embeddings(
             session, list(zip(ids, vectors, strict=True)), model=model, dim=dim
-        )
-        llm_repo.record_call(
-            session,
-            purpose=EMBED_PURPOSE,
-            model=model,
-            input_tokens=tokens,
-            latency_ms=latency_ms,
-            cost_usd=cost,
-            status="success",
         )
         counts.embedded += len(batch)
         counts.batches += 1

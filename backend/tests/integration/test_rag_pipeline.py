@@ -27,6 +27,7 @@ from app.models import (
     DocumentChunk,
     FinancialMetric,
     FiscalCalendar,
+    LlmCall,
     PriceHistory,
     RetrievalLog,
 )
@@ -35,6 +36,7 @@ from app.rag import retrieval as retrieval_mod
 from app.rag.injection import OPEN_MARKER
 from app.rag.pipeline import run_retrieval
 from app.rag.retrieval import retrieve_evidence
+from app.rag.search import vector_search_many
 from app.rag.types import Intent, RewrittenQuery, SearchScope
 
 _YEARS = [2023, 2024, 2025]
@@ -444,3 +446,18 @@ def test_price_question_is_answered_from_daily_bars(
     assert latest.structured_source_ids == ["price:TST:2026-09-29"] and latest.sufficient
     before = run_retrieval(session, question="the stock price on 2001-01-02", ticker="TST")
     assert not before.sufficient and before.abstain_reason == "no_price_data"
+
+
+def test_query_embeddings_are_logged_with_their_cost(session: Session, corpus: Company) -> None:
+    """EMB-002: a question's rewrites are embedded in one paid call, recorded once."""
+    before = session.scalar(
+        select(func.count()).select_from(LlmCall).where(LlmCall.purpose == "query_embedding")
+    )
+    hits = vector_search_many(
+        session, queries=["supply chain risk", "export controls"], company_id=corpus.id
+    )
+    assert len(hits) == 2
+    calls = list(session.scalars(select(LlmCall).where(LlmCall.purpose == "query_embedding")))
+    assert len(calls) - (before or 0) == 1
+    assert calls[-1].input_tokens is not None and calls[-1].input_tokens > 0
+    assert calls[-1].cost_usd is not None  # rounds to $0.0000
