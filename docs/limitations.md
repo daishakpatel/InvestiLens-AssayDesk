@@ -8,7 +8,10 @@ The open-work list behind it is [`Instructions/TODO.md`](../Instructions/TODO.md
 
 - Financial statements come from SEC EDGAR XBRL company facts. A company that tags a line item
   with a custom or missing concept gets no value for it, shown as "not available" with a reason
-  code, never 0. AMD's and Intel's total liabilities (so their Altman Z) are an example.
+  code, never 0. A few totals are instead derived from the same filing's parts: AMD's, Amazon's
+  and Intel's total liabilities are total liabilities and equity less total and temporary equity
+  (ADR-0084). That matches the reported total in 1,103 of 1,121 balance sheets checked; a filer
+  that tags temporary equity some other way would have its liabilities overstated by it.
 - Filings arrive when ingestion runs. Locally that means by hand. The scheduled poller (every 10
   minutes) and the 02:00 ET daily pipeline exist but have never run on a deployed stack.
 - Prices are end-of-day only (Tiingo), refreshed after the US close and when the API starts.

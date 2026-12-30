@@ -90,7 +90,8 @@ There is no new table.
     before the stored price history.
   - AMD and Intel do not tag total liabilities, so their Altman Z is insufficient (the missing
     input is named). Deriving it as assets − equity was rejected because temporary equity makes
-    it inexact.
+    it inexact. (Superseded by ADR-0084: liabilities and equity less total equity and temporary
+    equity, checked against every company that reports the total.)
   - Peer percentiles compare each company's latest fiscal year, so a January year-end and a
     December year-end sit side by side, and they are withheld below three peers. (Superseded by
     ADR-0070: one calendar year, which the response names.)

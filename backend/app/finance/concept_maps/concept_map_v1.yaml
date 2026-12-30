@@ -75,6 +75,9 @@ stock_metrics:
     - us-gaap:LiabilitiesCurrent
   total_liabilities:
     - us-gaap:Liabilities
+    # AMD, Amazon and Intel tag no total: liabilities and equity less total and temporary
+    # equity, from the same balance sheet (app/finance/facts.py, ADR-0084). Fills gaps only.
+    - composite:total_liabilities
   shareholders_equity:
     - us-gaap:StockholdersEquity
     - us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest

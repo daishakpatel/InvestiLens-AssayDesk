@@ -1,6 +1,6 @@
 # Evaluation report
 
-Generated 2026-12-29T18:22:20+00:00 from `1cdcfecd91386a07605395a4c0d0decfa73eaa6c` (uncommitted changes) by `make eval-report`.
+Generated 2026-12-30T01:17:50+00:00 from `6eb6f57581dda2c93df1e0d03b974ee4670264be` (uncommitted changes) by `make eval-report`.
 
 - **LLM:** mock (FakeLLM (deterministic))
 - **Dataset:** golden_v0, 106 cases + 11 injection inputs
@@ -21,8 +21,8 @@ Generated 2026-12-29T18:22:20+00:00 from `1cdcfecd91386a07605395a4c0d0decfa73eaa
 
 | Path | p50 | p95 | n |
 |---|---|---|---|
-| chat answer (first token = full verified turn) | 10 ms | 1123 ms | 112 |
-| report generation | 1209 ms | 14065 ms | 3 |
+| chat answer (first token = full verified turn) | 10 ms | 1343 ms | 112 |
+| report generation | 1471 ms | 12331 ms | 3 |
 
 Single-user timings with the mock LLM on the machine that ran the report, so they exclude model time; the load test (load/locustfile.py) has not been run against a deployed stack.
 

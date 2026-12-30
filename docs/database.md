@@ -92,7 +92,10 @@ Since Phase 7h (ADR-0046) the latest-close rows use TTM figures as filed by the 
 market cap / TTM net income, `quality_flags.basis.figures` = "TTM to <quarter end> …"); fiscal-year
 rows keep that year's figures. Composite tags (`composite:depreciation_amortization` for AMD,
 Intel and Microsoft, from `concept_overrides/*.yaml` `composite_tags`) are summed per period and
-filing at load time; `minority_interest` and `preferred_stock` are new stock metrics for
+filing at load time. `composite:total_liabilities` is built for every filer the same way, from
+one balance sheet: liabilities and equity less total equity and temporary equity (ADR-0084); it
+comes after `us-gaap:Liabilities`, so only filers that tag no total (AMD, Amazon, Intel) use it.
+`minority_interest` and `preferred_stock` are new stock metrics for
 enterprise value. An override's `not_applicable` list marks metrics N/A for that company alone
 (Visa, Mastercard: no cost of revenue, so gross profit and margin; ADR-0075).
 

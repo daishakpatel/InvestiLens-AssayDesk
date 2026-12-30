@@ -111,11 +111,14 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       Phase 7h composites (ADR-0046). Pretax income fixed 2026-11-20: AMD's statement line is
       the equity-method variant tag, now first in `concept_overrides/AMD.yaml`, so its quarters,
       TTM tax rate (FY2024 19.2%), ROIC and EBITDA build; AMD has no pretax gaps left. `[code]`
-- [ ] **AMD and Intel have no total liabilities tag** (Phase 7d): their Altman Z is
-      `insufficient_data` (missing `total_liabilities`), and so are their balance-sheet accruals.
-      Deriving it as assets − equity was rejected because of temporary equity (ADR-0042). Altman's
-      original Z also needs a fiscal-year-end price, so years before the stored price history
-      are insufficient. `[code]`
+- [x] **AMD and Intel have no total liabilities tag** (Phase 7d): done 2026-12-29 (ADR-0084).
+      `composite:total_liabilities` = liabilities and equity − total equity (with NCI) −
+      temporary equity, from one filing, after `us-gaap:Liabilities`. Exact for 1,103 of 1,121
+      balance sheets of the nine dev companies that tag the total (misses: Tesla 2013–16, Visa
+      2008, JPM 2009, temporary equity under other tags). AMD, Amazon and Intel now have Altman Z
+      and balance-sheet accruals (FY2025: AMD 16.1 safe, Intel 2.00 grey, Amazon 2.81 safe).
+      Left: Altman's original Z needs a fiscal-year-end price, so years before the stored price
+      history stay insufficient. `[code]`
 - [x] **Peer percentiles compare latest fiscal years, not calendar years** (Phase 7d): fixed
       2026-11-22 (ADR-0070). One calendar year per measure, named in `peer_calendar_year` and on
       the card; falls back one year when too few peers have filed the latest. `[code]`
@@ -154,7 +157,7 @@ the audit date. `[notes]` = carried from earlier session hand-offs, not re-check
       EV/EBITDA; Visa and Mastercard mark cost of revenue, gross profit and gross margin not
       applicable (new override key `not_applicable`). Left: research reports for the seven;
       Tesla's EV/EBITDA (its standard tags fall ~16% short of its own D&A line, so it stays
-      missing); Amazon has no total liabilities tag (as AMD/Intel); Visa reports no
+      missing); Amazon's total liabilities are derived since ADR-0084; Visa reports no
       company-wide diluted EPS (per class only). `[code]`
 - [x] **Microsoft's and Mastercard's 10-K sections were shifted one item**: fixed 2026-11-30.
       Both print the item as a running page header ("PART II / Item 7", Mastercard the full
